@@ -1,0 +1,217 @@
+import { useState, useEffect, useRef, useCallback } from "react";
+import { STORAGE_KEY, DEFAULT_FX_RATE } from "../constants/config";
+import { emptyHoldings, emptyPrices } from "../utils/allocations";
+
+export function useRebalancer() {
+  const [ready, setReady] = useState(false);
+  const [onboarded, setOnboarded] = useState(false);
+  const [holdings, setHoldings] = useState(emptyHoldings());
+  const [prices, setPrices] = useState(emptyPrices());
+  const [egpPerUsd, setEgpPerUsd] = useState(DEFAULT_FX_RATE);
+  const [finnhubKey, setFinnhubKey] = useState(
+    localStorage.getItem(STORAGE_KEY)
+      ? JSON.parse(localStorage.getItem(STORAGE_KEY)).finnhubKey || ""
+      : "",
+  );
+  const [history, setHistory] = useState([]);
+  const [priceStatus, setPriceStatus] = useState("idle");
+  const [fxStatus, setFxStatus] = useState("idle");
+  const [lastFetched, setLastFetched] = useState(null);
+  const [monthlyEGP, setMonthlyEGP] = useState(0);
+  const [draft, setDraft] = useState(null);
+  const [splitSummary, setSplitSummary] = useState(null);
+  const [expandedMonth, setExpandedMonth] = useState(null);
+
+  const saveTimer = useRef(null);
+
+  const refreshLivePrices = useCallback(async () => {
+    setPriceStatus("loading");
+    try {
+      const res = await fetch(
+        "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,tether-gold&vs_currencies=usd",
+      );
+      const data = await res.json();
+      setPrices((p) => ({
+        ...p,
+        BTC: data?.bitcoin?.usd ?? p.BTC,
+        ETH: data?.ethereum?.usd ?? p.ETH,
+        XAUT: data?.["tether-gold"]?.usd ?? p.XAUT,
+      }));
+      setPriceStatus("live");
+      setLastFetched(new Date());
+    } catch (e) {
+      setPriceStatus("error");
+      console.error("Failed to fetch live prices:", e);
+    }
+
+    if (finnhubKey) {
+      try {
+        const r2 = await fetch(
+          `https://finnhub.io/api/v1/quote?symbol=HLAL&token=${finnhubKey}`,
+        );
+        const d2 = await r2.json();
+        if (d2 && d2.c) {
+          setPrices((p) => ({ ...p, HLAL: d2.c }));
+        }
+      } catch (e) {
+        console.error("Failed to fetch HLAL price:", e);
+      }
+    }
+  }, [finnhubKey]);
+
+  const refreshFx = useCallback(async () => {
+    setFxStatus("loading");
+    try {
+      const res = await fetch("https://open.er-api.com/v6/latest/USD");
+      const data = await res.json();
+      if (data?.rates?.EGP) {
+        setEgpPerUsd(data.rates.EGP);
+        setFxStatus("live");
+      } else {
+        setFxStatus("error");
+      }
+    } catch (e) {
+      setFxStatus("error");
+      console.error("Failed to fetch FX rate:", e);
+    }
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = localStorage.getItem(STORAGE_KEY);
+        if (res) {
+          const saved = JSON.parse(res);
+          setHoldings(saved.holdings || emptyHoldings());
+          setPrices(saved.prices || emptyPrices());
+          setEgpPerUsd(saved.egpPerUsd || DEFAULT_FX_RATE);
+          setHistory(saved.history || []);
+          setOnboarded(!!saved.onboarded);
+        }
+      } catch (e) {
+        console.error("Failed to load saved state:", e);
+      }
+      refreshLivePrices();
+      refreshFx();
+      setReady(true);
+    })();
+  }, [refreshLivePrices, refreshFx]);
+
+  const persist = useCallback((next) => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(async () => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      } catch (e) {
+        console.error("Failed to persist state:", e);
+      }
+    }, 500);
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    persist({ holdings, prices, egpPerUsd, finnhubKey, history, onboarded });
+  }, [
+    holdings,
+    prices,
+    egpPerUsd,
+    finnhubKey,
+    history,
+    onboarded,
+    ready,
+    persist,
+  ]);
+
+  const setQty = useCallback((sym, qty) => {
+    setHoldings((h) => ({ ...h, [sym]: { ...h[sym], qty } }));
+  }, []);
+
+  const setCashValue = useCallback((sym, value) => {
+    setHoldings((h) => ({ ...h, [sym]: { ...h[sym], value } }));
+  }, []);
+
+  const setPrice = useCallback((sym, price) => {
+    setPrices((p) => ({ ...p, [sym]: price }));
+  }, []);
+
+  const applyMonth = useCallback(
+    (monthlyEGP, draft, holdings, prices, egpPerUsd) => {
+      if (!draft) return;
+      const nextHoldings = { ...holdings };
+      Object.keys(draft).forEach((sym) => {
+        const amount = Number.isFinite(draft[sym]) ? draft[sym] : 0;
+        const isCash = sym === "SAFE";
+        if (isCash) {
+          nextHoldings[sym] = {
+            value: Number.isFinite(holdings[sym].value)
+              ? holdings[sym].value + amount
+              : amount,
+          };
+        } else {
+          const price = Number.isFinite(prices[sym]) ? prices[sym] : 0;
+          const qtyBought = price > 0 ? amount / price : 0;
+          nextHoldings[sym] = {
+            qty: Number.isFinite(holdings[sym].qty)
+              ? holdings[sym].qty + qtyBought
+              : qtyBought,
+          };
+        }
+      });
+      setHoldings(nextHoldings);
+      setHistory((h) => [
+        {
+          date: new Date().toISOString(),
+          monthlyEGP,
+          egpPerUsd,
+          prices: { ...prices },
+          allocation: { ...draft },
+        },
+        ...h,
+      ]);
+      setDraft(null);
+      setMonthlyEGP(0);
+      return nextHoldings;
+    },
+    [],
+  );
+
+  const resetAll = useCallback(() => {
+    setHoldings(emptyHoldings());
+    setPrices(emptyPrices());
+    setHistory([]);
+    setOnboarded(false);
+    setDraft(null);
+  }, []);
+
+  return {
+    ready,
+    onboarded,
+    setOnboarded,
+    holdings,
+    prices,
+    egpPerUsd,
+    finnhubKey,
+    history,
+    priceStatus,
+    fxStatus,
+    lastFetched,
+    monthlyEGP,
+    draft,
+    splitSummary,
+    expandedMonth,
+    setQty,
+    setCashValue,
+    setPrice,
+    setEgpPerUsd,
+    setFinnhubKey,
+    setMonthlyEGP,
+    setDraft,
+    setSplitSummary,
+    setExpandedMonth,
+    refreshLivePrices,
+    refreshFx,
+    persist,
+    applyMonth,
+    resetAll,
+  };
+}

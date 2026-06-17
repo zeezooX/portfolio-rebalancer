@@ -1,0 +1,450 @@
+import { useState, useCallback } from "react";
+import {
+  RefreshCw,
+  Check,
+  Clock,
+  Trash2,
+  ChevronDown,
+  ChevronUp,
+} from "lucide-react";
+import { ORDER, ASSET_META, USD_POOL, EGP_POOL } from "./constants/assets";
+import { computeAllocations } from "./utils/allocations";
+import { fmtMoney, fmtPct, n } from "./utils/formatters";
+import { useRebalancer } from "./hooks/useRebalancer";
+import { PoolCard } from "./components/PoolCard";
+import { AllocationTable } from "./components/AllocationTable";
+import { Onboarding } from "./components/Onboarding";
+import { NumField } from "./components/NumField";
+import { Pill } from "./components/Pill";
+
+export default function App() {
+  const {
+    ready,
+    onboarded,
+    setOnboarded,
+    holdings,
+    prices,
+    egpPerUsd,
+    finnhubKey,
+    history,
+    priceStatus,
+    fxStatus,
+    lastFetched,
+    monthlyEGP,
+    draft,
+    splitSummary,
+    expandedMonth,
+    setQty,
+    setCashValue,
+    setPrice,
+    setEgpPerUsd,
+    setFinnhubKey,
+    setMonthlyEGP,
+    setDraft,
+    setSplitSummary,
+    setExpandedMonth,
+    refreshLivePrices,
+    refreshFx,
+    applyMonth,
+    resetAll,
+  } = useRebalancer();
+
+  const [tab, setTab] = useState("holdings");
+
+  const isLive = useCallback(
+    (sym) => {
+      const meta = ASSET_META[sym];
+      return meta.live || (meta.liveWithKey && !!finnhubKey);
+    },
+    [finnhubKey],
+  );
+
+  const calc = computeAllocations(holdings, prices, egpPerUsd, 0);
+
+  function buildDraft() {
+    const result = computeAllocations(holdings, prices, egpPerUsd, monthlyEGP);
+    const d = {};
+    ORDER.forEach((sym) => {
+      d[sym] = Math.round((result.perAsset[sym].nativeAlloc || 0) * 100) / 100;
+    });
+    setDraft(d);
+    setSplitSummary({
+      toBinanceUSD: result.toBinanceUSD,
+      toBinanceEGP: result.toBinanceEGP,
+      toThndrSafeEGP: result.toThndrSafeEGP,
+    });
+  }
+
+  function handleApplyMonth() {
+    if (!draft) return;
+    applyMonth(monthlyEGP, draft, holdings, prices, egpPerUsd);
+    setTab("holdings");
+  }
+
+  if (!ready) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400 text-sm">
+        Loading…
+      </div>
+    );
+  }
+
+  if (!onboarded) {
+    return (
+      <Onboarding
+        holdings={holdings}
+        prices={prices}
+        setQty={setQty}
+        setCashValue={setCashValue}
+        setPrice={setPrice}
+        egpPerUsd={egpPerUsd}
+        setEgpPerUsd={setEgpPerUsd}
+        finnhubKey={finnhubKey}
+        setFinnhubKey={setFinnhubKey}
+        priceStatus={priceStatus}
+        onRefresh={() => {
+          refreshLivePrices();
+          refreshFx();
+        }}
+        onDone={() => setOnboarded(true)}
+      />
+    );
+  }
+
+  const binanceUSD = USD_POOL.reduce(
+    (a, s) => a + calc.perAsset[s].currentValueUSD,
+    0,
+  );
+  const thndrUSD = ["BWA", "AZG", "MTF"].reduce(
+    (a, s) => a + calc.perAsset[s].currentValueUSD,
+    0,
+  );
+  const safeUSD = calc.perAsset.SAFE.currentValueUSD;
+  const totalUSD = calc.globalTotalUSD;
+
+  return (
+    <div
+      className="min-h-screen bg-slate-950 text-slate-100"
+      style={{ fontFamily: "Inter, system-ui, sans-serif" }}
+    >
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap'); .mono { font-family: 'IBM Plex Mono', monospace; }`}</style>
+
+      <div className="max-w-2xl mx-auto px-4 pt-6 pb-24">
+        <header className="flex items-center justify-between mb-5">
+          <div>
+            <h1 className="text-lg font-semibold tracking-tight">
+              Portfolio Rebalancer
+            </h1>
+            <p className="text-xs text-slate-500">
+              Buy-only · never sells what you hold
+            </p>
+          </div>
+          <button
+            onClick={() => {
+              refreshLivePrices();
+              refreshFx();
+            }}
+            disabled={priceStatus === "loading"}
+            className="flex items-center gap-1.5 text-xs text-slate-200 hover:text-amber-400 hover:border-amber-400/50 bg-slate-800 border border-slate-700 rounded-full px-3 py-1.5 transition-colors disabled:opacity-60"
+          >
+            <RefreshCw
+              size={13}
+              className={priceStatus === "loading" ? "animate-spin" : ""}
+            />
+            {priceStatus === "loading" ? "Refreshing…" : "Refresh prices"}
+          </button>
+        </header>
+
+        {priceStatus === "error" && (
+          <p className="text-xs text-rose-400 -mt-3 mb-4">
+            Couldn't reach the live price feed — you can still edit prices by
+            hand below.
+          </p>
+        )}
+        {priceStatus === "live" && lastFetched && (
+          <p className="text-xs text-slate-600 -mt-3 mb-4">
+            Crypto + FX updated{" "}
+            {lastFetched.toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </p>
+        )}
+
+        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 mb-5">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-xs uppercase tracking-wide text-slate-500">
+              Total portfolio
+            </span>
+            <span className="mono text-xl font-semibold">
+              ${fmtMoney(totalUSD)}
+            </span>
+          </div>
+          <div className="flex h-2.5 w-full rounded-full overflow-hidden bg-slate-800">
+            <div
+              className="bg-amber-500"
+              style={{
+                width: `${totalUSD ? (binanceUSD / totalUSD) * 100 : 0}%`,
+              }}
+            />
+            <div
+              className="bg-emerald-500"
+              style={{
+                width: `${totalUSD ? (thndrUSD / totalUSD) * 100 : 0}%`,
+              }}
+            />
+            <div
+              className="bg-slate-500"
+              style={{ width: `${totalUSD ? (safeUSD / totalUSD) * 100 : 0}%` }}
+            />
+          </div>
+          <div className="flex justify-between mt-2 text-xs text-slate-400">
+            <span>
+              Binance {fmtPct(totalUSD ? binanceUSD / totalUSD : 0)}{" "}
+              <span className="text-slate-600">/ 45%</span>
+            </span>
+            <span>
+              Thndr {fmtPct(totalUSD ? thndrUSD / totalUSD : 0)}{" "}
+              <span className="text-slate-600">/ 40%</span>
+            </span>
+            <span>
+              Safe {fmtPct(totalUSD ? safeUSD / totalUSD : 0)}{" "}
+              <span className="text-slate-600">/ 15%</span>
+            </span>
+          </div>
+        </div>
+
+        <nav className="flex gap-1 mb-5 bg-slate-900 rounded-full p-1 border border-slate-800">
+          {[
+            ["holdings", "Holdings"],
+            ["rebalance", "This month"],
+            ["history", "History"],
+          ].map(([key, label]) => (
+            <button
+              key={key}
+              onClick={() => setTab(key)}
+              className={`flex-1 text-sm rounded-full py-1.5 transition ${tab === key ? "bg-amber-500 text-slate-950 font-medium" : "text-slate-400"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+
+        {tab === "holdings" && (
+          <div className="space-y-5">
+            <PoolCard
+              title="Binance · USD"
+              targetShare={0.45}
+              syms={USD_POOL}
+              holdings={holdings}
+              prices={prices}
+              calc={calc}
+              setQty={setQty}
+              setPrice={setPrice}
+              isLive={isLive}
+              currencySymbol="$"
+            />
+            <PoolCard
+              title="Thndr + Safe · EGP"
+              targetShare={0.55}
+              syms={EGP_POOL}
+              holdings={holdings}
+              prices={prices}
+              calc={calc}
+              setQty={setQty}
+              setCashValue={setCashValue}
+              setPrice={setPrice}
+              isLive={isLive}
+              currencySymbol="E£"
+            />
+
+            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-3">
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-slate-400">USD → EGP rate</span>
+                <div className="flex items-center gap-2">
+                  <NumField
+                    value={egpPerUsd}
+                    onChange={setEgpPerUsd}
+                    decimals={2}
+                    className="w-28"
+                  />
+                  {fxStatus === "live" && <Pill tone="emerald">live</Pill>}
+                  {fxStatus === "error" && <Pill tone="rose">manual</Pill>}
+                </div>
+              </div>
+              <div className="border-t border-slate-800 pt-3">
+                <label className="block text-sm">
+                  <span className="text-slate-400">
+                    Finnhub API key{" "}
+                    <span className="text-slate-600">
+                      (optional, free at finnhub.io — gets HLAL live too)
+                    </span>
+                  </span>
+                  <input
+                    type="text"
+                    value={finnhubKey}
+                    onChange={(e) => setFinnhubKey(e.target.value)}
+                    placeholder="paste key to enable live HLAL price"
+                    className="mt-1 w-full bg-slate-800 border border-slate-700 rounded-md px-2 py-1.5 text-sm text-slate-100 focus:outline-none focus:ring-1 focus:ring-amber-400 focus:border-amber-400"
+                  />
+                </label>
+              </div>
+            </div>
+
+            <button
+              onClick={resetAll}
+              className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-rose-400 mx-auto"
+            >
+              <Trash2 size={12} /> Reset all data
+            </button>
+          </div>
+        )}
+
+        {tab === "rebalance" && (
+          <div className="space-y-5">
+            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-3">
+              <p className="text-xs text-slate-500">
+                Enter what you're adding this month in EGP. The tool works out
+                how much to convert to USD for Binance and how much to keep in
+                EGP for Thndr/Safe, based on whichever assets are furthest below
+                target.
+              </p>
+              <label className="block">
+                <span className="text-xs text-slate-500">
+                  Monthly contribution (EGP)
+                </span>
+                <NumField
+                  value={monthlyEGP}
+                  onChange={setMonthlyEGP}
+                  decimals={2}
+                  suffix="EGP"
+                />
+              </label>
+              <button
+                onClick={buildDraft}
+                className="w-full bg-amber-500 text-slate-950 font-medium rounded-lg py-2 text-sm"
+              >
+                Calculate split & allocation
+              </button>
+            </div>
+
+            {draft && splitSummary && (
+              <>
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-2 text-sm">
+                  <div className="flex justify-between items-baseline">
+                    <span className="text-slate-400">
+                      Convert to USD → Binance
+                    </span>
+                    <span className="mono text-amber-400">
+                      E£{fmtMoney(splitSummary.toBinanceEGP)}{" "}
+                      <span className="text-slate-500 text-xs">
+                        (≈ ${fmtMoney(splitSummary.toBinanceUSD)})
+                      </span>
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-baseline">
+                    <span className="text-slate-400">
+                      Keep in EGP → Thndr/Safe
+                    </span>
+                    <span className="mono text-emerald-400">
+                      E£{fmtMoney(splitSummary.toThndrSafeEGP)}
+                    </span>
+                  </div>
+                </div>
+                <AllocationTable
+                  title="Binance · USD"
+                  syms={USD_POOL}
+                  draft={draft}
+                  prices={prices}
+                  setDraft={setDraft}
+                  currencySymbol="$"
+                  budget={splitSummary.toBinanceUSD}
+                />
+                <AllocationTable
+                  title="Thndr + Safe · EGP"
+                  syms={EGP_POOL}
+                  draft={draft}
+                  prices={prices}
+                  setDraft={setDraft}
+                  currencySymbol="E£"
+                  budget={splitSummary.toThndrSafeEGP}
+                />
+                <button
+                  onClick={handleApplyMonth}
+                  className="w-full flex items-center justify-center gap-2 bg-emerald-500 text-slate-950 font-medium rounded-lg py-2.5 text-sm"
+                >
+                  <Check size={16} /> Confirm & add to holdings
+                </button>
+              </>
+            )}
+          </div>
+        )}
+
+        {tab === "history" && (
+          <div className="space-y-3">
+            {history.length === 0 && (
+              <p className="text-sm text-slate-500 text-center py-8">
+                No months logged yet.
+              </p>
+            )}
+            {history.map((m, idx) => {
+              const open = expandedMonth === idx;
+              const d = new Date(m.date);
+              return (
+                <div
+                  key={idx}
+                  className="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden"
+                >
+                  <button
+                    onClick={() => setExpandedMonth(open ? null : idx)}
+                    className="w-full flex items-center justify-between px-4 py-3 text-sm"
+                  >
+                    <span className="flex items-center gap-2 text-slate-300">
+                      <Clock size={14} className="text-slate-500" />{" "}
+                      {d.toLocaleDateString(undefined, {
+                        year: "numeric",
+                        month: "long",
+                        day: "numeric",
+                      })}
+                    </span>
+                    {open ? (
+                      <ChevronUp size={16} className="text-slate-500" />
+                    ) : (
+                      <ChevronDown size={16} className="text-slate-500" />
+                    )}
+                  </button>
+                  {open && (
+                    <div className="px-4 pb-4 space-y-1.5 text-sm">
+                      <div className="text-slate-500 text-xs mb-1">
+                        E£{fmtMoney(m.monthlyEGP)} added · $
+                        {fmtMoney(
+                          USD_POOL.reduce((a, s) => a + n(m.allocation[s]), 0),
+                        )}{" "}
+                        to Binance · E£
+                        {fmtMoney(
+                          EGP_POOL.reduce((a, s) => a + n(m.allocation[s]), 0),
+                        )}{" "}
+                        to Thndr/Safe
+                      </div>
+                      {ORDER.map((sym) =>
+                        n(m.allocation[sym]) > 0.005 ? (
+                          <div key={sym} className="flex justify-between">
+                            <span className="text-slate-400">{sym}</span>
+                            <span className="mono">
+                              {ASSET_META[sym].currency === "USD" ? "$" : "E£"}
+                              {fmtMoney(m.allocation[sym])}
+                            </span>
+                          </div>
+                        ) : null,
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

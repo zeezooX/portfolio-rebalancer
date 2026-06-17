@@ -1,0 +1,175 @@
+# Portfolio Rebalancer
+
+A personal finance tool for tracking and rebalancing a multi-currency investment portfolio across Binance (USD) and Thndr (EGP) platforms.
+
+![Vite](https://img.shields.io/badge/Vite-8.0-646CFF?style=flat&logo=vite)
+![React](https://img.shields.io/badge/React-19-61DAFB?style=flat&logo=react)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind-4.0-38B2AC?style=flat&logo=tailwind-css)
+
+## Features
+
+- **Buy-only rebalancing**: Calculates optimal allocation for new contributions without selling existing holdings
+- **Multi-currency support**: Handles USD (Binance) and EGP (Thndr) assets with live FX conversion
+- **Live price tracking**: Auto-fetches crypto prices (CoinGecko) and FX rates, with optional Finnhub integration for HLAL
+- **Monthly contribution planning**: Enter your monthly investment amount and get a split recommendation
+- **Progress tracking**: Visual allocation bars show current vs. target percentages
+- **PWA support**: Install as a standalone app with offline caching
+- **Local storage**: All data persists locally — no backend required
+
+## Portfolio Allocation
+
+| Asset | Name | Target | Currency |
+|-------|------|--------|----------|
+| HLAL | Wahed FTSE USA Shariah ETF | 20% | USD |
+| XAUT | Tether Gold | 10% | USD |
+| BTC | Bitcoin | 10% | USD |
+| ETH | Ethereum | 5% | USD |
+| BWA | BWA (Thndr) | 15% | EGP |
+| AZG | AZG (Thndr) | 10% | EGP |
+| MTF | MTF (Thndr) | 15% | EGP |
+| SAFE | EGP cash reserve | 15% | EGP |
+
+**Target split**: 45% Binance (USD) / 40% Thndr (EGP) / 15% Safe
+
+## Getting Started
+
+### Prerequisites
+
+- Node.js 18+ and npm
+
+### Installation
+
+```bash
+# Clone or navigate to the project directory
+cd portfolio-rebalancer
+
+# Install dependencies
+npm install
+
+# Start development server
+npm run dev
+```
+
+Open `http://localhost:5175` (or the next available port) in your browser.
+
+### Available Scripts
+
+| Command | Description |
+|---------|-------------|
+| `npm run dev` | Start Vite dev server with hot reload |
+| `npm run build` | Create production build |
+| `npm run preview` | Preview production build locally |
+| `npm run lint` | Run ESLint |
+| `npm test` | Run Vitest tests (watch mode) |
+| `npm run test:run` | Run tests once (CI mode) |
+
+## How It Works
+
+### Rebalancing Algorithm
+
+The tool uses a **buy-only** strategy that directs new contributions to the most underweight assets:
+
+1. Calculate current portfolio value in USD (EGP assets converted via FX rate)
+2. Determine target value for each asset based on target weights
+3. Find the gap between target and current value for each asset
+4. Allocate new contribution proportionally to assets with positive gaps (underweight)
+5. If contribution exceeds total gap, distribute leftover proportionally by target weight
+
+This ensures you're always buying what's underweight without ever needing to sell.
+
+### Data Flow
+
+```
+User Input (monthly EGP)
+       ↓
+computeAllocations()
+       ↓
+┌──────────────────────┐
+│  Split Calculation   │
+│  USD → Binance       │
+│  EGP → Thndr/Safe    │
+└──────────────────────┘
+       ↓
+Edit allocations (optional)
+       ↓
+Confirm → Update holdings → Log to history
+```
+
+## Project Structure
+
+```
+src/
+├── App.jsx                    # Main app with tab navigation
+├── components/
+│   ├── PoolCard.jsx           # Asset pool display
+│   ├── AllocationTable.jsx    # Contribution editor
+│   ├── Onboarding.jsx         # Initial setup wizard
+│   ├── AllocBar.jsx           # Allocation progress bar
+│   ├── NumField.jsx           # Numeric input component
+│   └── Pill.jsx               # Badge component
+├── hooks/
+│   └── useRebalancer.js       # State management & persistence
+├── utils/
+│   ├── allocations.js         # Core rebalancing math
+│   └── formatters.js          # Display formatting utilities
+├── constants/
+│   ├── assets.js              # Asset definitions & weights
+│   └── config.js              # App configuration
+├── styles/
+│   └── colors.js              # Color mappings
+└── test/
+    └── setup.js               # Test configuration
+```
+
+## Testing
+
+The project uses Vitest and React Testing Library for automated tests:
+
+```bash
+# Run tests in watch mode
+npm test
+
+# Run tests once
+npm run test:run
+```
+
+Test coverage includes:
+- Unit tests for utility functions and allocation math
+- Hook tests for state management and persistence
+- Component tests for UI rendering and interactions
+
+## API Integration
+
+### Live Prices
+
+| Source | Assets | Endpoint |
+|--------|--------|----------|
+| CoinGecko | BTC, ETH, XAUT | `/api/v3/simple/price` |
+| Finnhub (optional) | HLAL | `/api/v1/quote` |
+| open.er-api.com | FX rates | `/v6/latest/USD` |
+
+### Optional: Finnhub API Key
+
+Get a free API key at [finnhub.io](https://finnhub.io) to enable live HLAL price fetching. Enter your key in the Settings section.
+
+## PWA Features
+
+This app is a Progressive Web App:
+
+- **Installable**: Add to home screen from browser menu
+- **Offline support**: Cached assets work without internet
+- **Auto-update**: Service worker updates on new deployments
+
+## Tech Stack
+
+- **React 19** — UI framework
+- **Vite 8** — Build tool and dev server
+- **Tailwind CSS 4** — Styling
+- **Lucide React** — Icons
+- **Vite PWA Plugin** — Service worker generation
+- **Vitest** — Testing framework
+- **Testing Library** — Component testing utilities
+
+## License
+
+MIT

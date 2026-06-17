@@ -1,0 +1,81 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project Overview
+
+Portfolio Rebalancer is a React + Vite PWA for tracking and rebalancing a multi-currency investment portfolio across Binance (USD) and Thndr (EGP) platforms. Uses a buy-only rebalancing strategy that directs contributions to the most underweight assets.
+
+## Commands
+
+```bash
+npm run dev      # Start dev server (Vite, port auto-selected)
+npm run build    # Production build
+npm run preview  # Preview production build
+npm run lint     # ESLint
+npm test         # Run Vitest tests (watch mode)
+npm run test:run # Run tests once
+```
+
+## Architecture
+
+**File structure:**
+```
+src/
+├── App.jsx                          # Main app shell, tab routing, composition
+├── components/
+│   ├── PoolCard.jsx                 # Pool display with assets
+│   ├── AllocationTable.jsx          # Draft allocation editor
+│   ├── Onboarding.jsx               # Setup wizard
+│   ├── AllocBar.jsx                 # Allocation progress bar
+│   ├── NumField.jsx                 # Numeric input
+│   └── Pill.jsx                     # Badge component
+├── hooks/
+│   └── useRebalancer.js             # State management & localStorage persistence
+├── utils/
+│   ├── allocations.js               # computeAllocations, emptyHoldings, emptyPrices
+│   └── formatters.js                # n, fmtMoney, fmtQty, fmtPct
+├── constants/
+│   ├── assets.js                    # ORDER, ASSET_META, USD_POOL, EGP_POOL
+│   └── config.js                    # STORAGE_KEY, DEFAULT_FX_RATE
+└── styles/
+    └── colors.js                    # colorClasses mapping
+```
+
+**State management**: `useRebalancer` hook with LocalStorage-backed persistence (`rebalancer-state-v1`), auto-saves with 500ms debounce. Tracks holdings, prices, FX rate, contribution history.
+
+**Data flow**: 
+1. User enters monthly EGP contribution
+2. `computeAllocations()` converts to USD, identifies underweight assets across both pools
+3. Allocation suggestions distributed proportionally to fill gaps
+4. User can edit suggestions before confirming
+5. Holdings updated, month logged to history
+
+**Key dependencies**: React 19, Tailwind v4, Recharts, Lucide icons, Vite PWA plugin (offline caching for CoinGecko, Finnhub, FX API).
+
+**Asset configuration**: `ASSET_META` defines 8 assets (HLAL, XAUT, BTC, ETH, BWA, AZG, MTF, SAFE) with target weights, currencies, and live price sources.
+
+## Testing
+
+**Test structure:**
+```
+src/
+├── test/
+│   └── setup.js                     # Test setup (jest-dom matchers)
+├── utils/__tests__/
+│   ├── formatters.test.js           # Formatter utility tests
+│   └── allocations.test.js          # Rebalancing math tests
+├── hooks/__tests__/
+│   └── useRebalancer.test.js        # Hook state management tests
+└── components/__tests__/
+    ├── Pill.test.jsx                # Pill component tests
+    ├── AllocBar.test.jsx            # Progress bar tests
+    └── NumField.test.jsx            # Numeric input tests
+```
+
+**Test coverage:**
+- Unit tests: `formatters.js`, `allocations.js` (pure functions)
+- Hook tests: `useRebalancer` (state, persistence, actions)
+- Component tests: Presentational components (rendering, interactions)
+
+**Mocking**: `fetch` is mocked in hook tests to prevent network calls. Tests use `@testing-library/react` for rendering and `vi.waitFor` for async state updates.
