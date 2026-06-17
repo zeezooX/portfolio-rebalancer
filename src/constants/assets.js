@@ -64,7 +64,7 @@ export const ASSET_META = {
     live: false,
   },
   SAFE: {
-    name: "EGP cash reserve",
+    name: "Real Estate (SAFE)",
     currency: "EGP",
     weight: 0.15,
     color: "slate",

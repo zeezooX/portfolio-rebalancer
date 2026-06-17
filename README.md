@@ -12,22 +12,23 @@ A personal finance tool for tracking and rebalancing a multi-currency investment
 - **Multi-currency support**: Handles USD (Binance) and EGP (Thndr) assets with live FX conversion
 - **Live price tracking**: Auto-fetches crypto prices (CoinGecko) and FX rates, with optional Finnhub integration for HLAL
 - **Monthly contribution planning**: Enter your monthly investment amount and get a split recommendation
+- **ROI tracking**: View returns for your initial investment (month 0) and each monthly contribution
 - **Progress tracking**: Visual allocation bars show current vs. target percentages
 - **PWA support**: Install as a standalone app with offline caching
 - **Local storage**: All data persists locally — no backend required
 
 ## Portfolio Allocation
 
-| Asset | Name | Target | Currency |
-|-------|------|--------|----------|
-| HLAL | Wahed FTSE USA Shariah ETF | 20% | USD |
-| XAUT | Tether Gold | 10% | USD |
-| BTC | Bitcoin | 10% | USD |
-| ETH | Ethereum | 5% | USD |
-| BWA | BWA (Thndr) | 15% | EGP |
-| AZG | AZG (Thndr) | 10% | EGP |
-| MTF | MTF (Thndr) | 15% | EGP |
-| SAFE | EGP cash reserve | 15% | EGP |
+| Asset | Name                       | Target | Currency |
+| ----- | -------------------------- | ------ | -------- |
+| HLAL  | Wahed FTSE USA Shariah ETF | 20%    | USD      |
+| XAUT  | Tether Gold                | 10%    | USD      |
+| BTC   | Bitcoin                    | 10%    | USD      |
+| ETH   | Ethereum                   | 5%     | USD      |
+| BWA   | BWA (Thndr)                | 15%    | EGP      |
+| AZG   | AZG (Thndr)                | 10%    | EGP      |
+| MTF   | MTF (Thndr)                | 15%    | EGP      |
+| SAFE  | EGP cash reserve           | 15%    | EGP      |
 
 **Target split**: 45% Binance (USD) / 40% Thndr (EGP) / 15% Safe
 
@@ -54,14 +55,14 @@ Open `http://localhost:5175` (or the next available port) in your browser.
 
 ### Available Scripts
 
-| Command | Description |
-|---------|-------------|
-| `npm run dev` | Start Vite dev server with hot reload |
-| `npm run build` | Create production build |
-| `npm run preview` | Preview production build locally |
-| `npm run lint` | Run ESLint |
-| `npm test` | Run Vitest tests (watch mode) |
-| `npm run test:run` | Run tests once (CI mode) |
+| Command            | Description                           |
+| ------------------ | ------------------------------------- |
+| `npm run dev`      | Start Vite dev server with hot reload |
+| `npm run build`    | Create production build               |
+| `npm run preview`  | Preview production build locally      |
+| `npm run lint`     | Run ESLint                            |
+| `npm test`         | Run Vitest tests (watch mode)         |
+| `npm run test:run` | Run tests once (CI mode)              |
 
 ## How It Works
 
@@ -80,6 +81,10 @@ This ensures you're always buying what's underweight without ever needing to sel
 ### Data Flow
 
 ```
+Onboarding (Initial Holdings)
+       ↓
+Capture month 0 snapshot → initialInvestmentEGP
+       ↓
 User Input (monthly EGP)
        ↓
 computeAllocations()
@@ -92,33 +97,46 @@ computeAllocations()
        ↓
 Edit allocations (optional)
        ↓
-Confirm → Update holdings → Log to history
+Confirm → Update holdings → Log to history (with snapshot)
 ```
+
+### ROI Calculation
+
+The app tracks ROI for each contribution using a pro-rata allocation method:
+
+1. **Month 0 (Initial Investment)**: When you complete onboarding, your current holdings value is captured as the baseline investment
+2. **Each monthly contribution**: A snapshot is stored of the portfolio after that month's contribution
+3. **Current value attribution**: Each contribution's share of the current portfolio is estimated based on its proportion of total invested at that time
+4. **ROI calculation**: `(current value - invested) / invested * 100`
+
+This allows you to see how each month's contribution (including your initial investment) has performed over time.
 
 ## Project Structure
 
 ```
 src/
-├── App.jsx                    # Main app with tab navigation
+├── App.jsx                          # Main app with tab navigation
 ├── components/
-│   ├── PoolCard.jsx           # Asset pool display
-│   ├── AllocationTable.jsx    # Contribution editor
-│   ├── Onboarding.jsx         # Initial setup wizard
-│   ├── AllocBar.jsx           # Allocation progress bar
-│   ├── NumField.jsx           # Numeric input component
-│   └── Pill.jsx               # Badge component
+│   ├── PoolCard.jsx                 # Asset pool display
+│   ├── AllocationTable.jsx          # Contribution editor
+│   ├── Onboarding.jsx               # Initial setup wizard
+│   ├── AllocBar.jsx                 # Allocation progress bar
+│   ├── NumField.jsx                 # Numeric input component
+│   ├── Pill.jsx                     # Badge component
+│   └── OverallROISection.jsx        # Overall portfolio ROI display
 ├── hooks/
-│   └── useRebalancer.js       # State management & persistence
+│   └── useRebalancer.js             # State management & persistence
 ├── utils/
-│   ├── allocations.js         # Core rebalancing math
-│   └── formatters.js          # Display formatting utilities
+│   ├── allocations.js               # Core rebalancing math
+│   ├── formatters.js                # Display formatting utilities
+│   └── roi.js                       # ROI calculations (month 0 + monthly contributions)
 ├── constants/
-│   ├── assets.js              # Asset definitions & weights
-│   └── config.js              # App configuration
+│   ├── assets.js                    # Asset definitions & weights
+│   └── config.js                    # App configuration
 ├── styles/
-│   └── colors.js              # Color mappings
+│   └── colors.js                    # Color mappings
 └── test/
-    └── setup.js               # Test configuration
+    └── setup.js                     # Test configuration
 ```
 
 ## Testing
@@ -134,6 +152,7 @@ npm run test:run
 ```
 
 Test coverage includes:
+
 - Unit tests for utility functions and allocation math
 - Hook tests for state management and persistence
 - Component tests for UI rendering and interactions
@@ -142,11 +161,11 @@ Test coverage includes:
 
 ### Live Prices
 
-| Source | Assets | Endpoint |
-|--------|--------|----------|
-| CoinGecko | BTC, ETH, XAUT | `/api/v3/simple/price` |
-| Finnhub (optional) | HLAL | `/api/v1/quote` |
-| open.er-api.com | FX rates | `/v6/latest/USD` |
+| Source             | Assets         | Endpoint               |
+| ------------------ | -------------- | ---------------------- |
+| CoinGecko          | BTC, ETH, XAUT | `/api/v3/simple/price` |
+| Finnhub (optional) | HLAL           | `/api/v1/quote`        |
+| open.er-api.com    | FX rates       | `/v6/latest/USD`       |
 
 ### Optional: Finnhub API Key
 

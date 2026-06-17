@@ -10,12 +10,14 @@ import {
 import { ORDER, ASSET_META, USD_POOL, EGP_POOL } from "./constants/assets";
 import { computeAllocations } from "./utils/allocations";
 import { fmtMoney, fmtPct, n } from "./utils/formatters";
+import { calculateROIForMonth } from "./utils/roi";
 import { useRebalancer } from "./hooks/useRebalancer";
 import { PoolCard } from "./components/PoolCard";
 import { AllocationTable } from "./components/AllocationTable";
 import { Onboarding } from "./components/Onboarding";
 import { NumField } from "./components/NumField";
 import { Pill } from "./components/Pill";
+import { OverallROISection } from "./components/OverallROISection";
 
 export default function App() {
   const {
@@ -27,6 +29,8 @@ export default function App() {
     egpPerUsd,
     finnhubKey,
     history,
+    initialHoldingsSnapshot,
+    initialInvestmentEGP,
     priceStatus,
     fxStatus,
     lastFetched,
@@ -43,6 +47,8 @@ export default function App() {
     setDraft,
     setSplitSummary,
     setExpandedMonth,
+    setInitialHoldingsSnapshot,
+    setInitialInvestmentEGP,
     refreshLivePrices,
     refreshFx,
     applyMonth,
@@ -60,6 +66,42 @@ export default function App() {
   );
 
   const calc = computeAllocations(holdings, prices, egpPerUsd, 0);
+
+  // Capture initial investment value when onboarding completes
+  const captureInitialInvestment = useCallback(() => {
+    if (!initialHoldingsSnapshot) {
+      // Calculate initial investment value from current holdings at current prices
+      let initialEGP = 0;
+      ORDER.forEach((sym) => {
+        const holding = holdings[sym];
+        const price = prices[sym];
+        if (!holding) return;
+
+        const nativeValue = ASSET_META[sym].isCash
+          ? Number(holding.value) || 0
+          : (Number(holding.qty) || 0) * (Number(price) || 0);
+
+        const valueInEGP =
+          ASSET_META[sym].currency === "USD"
+            ? nativeValue * egpPerUsd
+            : nativeValue;
+
+        initialEGP += valueInEGP;
+      });
+
+      setInitialHoldingsSnapshot(JSON.parse(JSON.stringify(holdings)));
+      setInitialInvestmentEGP(initialEGP);
+    }
+    setOnboarded(true);
+  }, [
+    holdings,
+    prices,
+    egpPerUsd,
+    initialHoldingsSnapshot,
+    setOnboarded,
+    setInitialHoldingsSnapshot,
+    setInitialInvestmentEGP,
+  ]);
 
   function buildDraft() {
     const result = computeAllocations(holdings, prices, egpPerUsd, monthlyEGP);
@@ -106,7 +148,7 @@ export default function App() {
           refreshLivePrices();
           refreshFx();
         }}
-        onDone={() => setOnboarded(true)}
+        onDone={captureInitialInvestment}
       />
     );
   }
@@ -381,67 +423,244 @@ export default function App() {
         )}
 
         {tab === "history" && (
-          <div className="space-y-3">
-            {history.length === 0 && (
+          <div className="space-y-5">
+            {/* Overall Portfolio ROI */}
+            {(history.length > 0 || initialHoldingsSnapshot) && (
+              <OverallROISection
+                holdings={holdings}
+                prices={prices}
+                egpPerUsd={egpPerUsd}
+                history={history}
+                initialInvestmentEGP={initialInvestmentEGP}
+              />
+            )}
+
+            {/* Monthly ROI breakdown */}
+            {!initialHoldingsSnapshot && history.length === 0 ? (
               <p className="text-sm text-slate-500 text-center py-8">
                 No months logged yet.
               </p>
-            )}
-            {history.map((m, idx) => {
-              const open = expandedMonth === idx;
-              const d = new Date(m.date);
-              return (
-                <div
-                  key={idx}
-                  className="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden"
-                >
-                  <button
-                    onClick={() => setExpandedMonth(open ? null : idx)}
-                    className="w-full flex items-center justify-between px-4 py-3 text-sm"
-                  >
-                    <span className="flex items-center gap-2 text-slate-300">
-                      <Clock size={14} className="text-slate-500" />{" "}
-                      {d.toLocaleDateString(undefined, {
-                        year: "numeric",
-                        month: "long",
-                        day: "numeric",
-                      })}
-                    </span>
-                    {open ? (
-                      <ChevronUp size={16} className="text-slate-500" />
-                    ) : (
-                      <ChevronDown size={16} className="text-slate-500" />
-                    )}
-                  </button>
-                  {open && (
-                    <div className="px-4 pb-4 space-y-1.5 text-sm">
-                      <div className="text-slate-500 text-xs mb-1">
-                        E£{fmtMoney(m.monthlyEGP)} added · $
-                        {fmtMoney(
-                          USD_POOL.reduce((a, s) => a + n(m.allocation[s]), 0),
-                        )}{" "}
-                        to Binance · E£
-                        {fmtMoney(
-                          EGP_POOL.reduce((a, s) => a + n(m.allocation[s]), 0),
-                        )}{" "}
-                        to Thndr/Safe
+            ) : (
+              <>
+                <h2 className="text-sm font-medium text-slate-400 px-1">
+                  Performance by Month
+                </h2>
+
+                {/* Month 0: Initial Investment */}
+                {initialHoldingsSnapshot && (
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
+                    <button
+                      onClick={() =>
+                        setExpandedMonth(
+                          expandedMonth === "initial" ? null : "initial",
+                        )
+                      }
+                      className="w-full flex items-center justify-between px-4 py-3 text-sm"
+                    >
+                      <span className="flex items-center gap-2 text-slate-300">
+                        <Clock size={14} className="text-slate-500" /> Initial
+                        Investment
+                      </span>
+                      <div className="flex items-center gap-3">
+                        {(() => {
+                          const roiData = calculateROIForMonth(
+                            history,
+                            -1,
+                            prices,
+                            egpPerUsd,
+                            initialHoldingsSnapshot,
+                            initialInvestmentEGP,
+                          );
+                          if (roiData) {
+                            return (
+                              <span
+                                className={`text-xs font-medium ${roiData.gainLossEGP >= 0 ? "text-emerald-400" : "text-rose-400"}`}
+                              >
+                                {roiData.gainLossEGP >= 0 ? "+" : ""}
+                                {fmtPct(roiData.roiPercent / 100)}
+                              </span>
+                            );
+                          }
+                          return null;
+                        })()}
+                        {expandedMonth === "initial" ? (
+                          <ChevronUp size={16} className="text-slate-500" />
+                        ) : (
+                          <ChevronDown size={16} className="text-slate-500" />
+                        )}
                       </div>
-                      {ORDER.map((sym) =>
-                        n(m.allocation[sym]) > 0.005 ? (
-                          <div key={sym} className="flex justify-between">
-                            <span className="text-slate-400">{sym}</span>
-                            <span className="mono">
-                              {ASSET_META[sym].currency === "USD" ? "$" : "E£"}
-                              {fmtMoney(m.allocation[sym])}
-                            </span>
+                    </button>
+                    {expandedMonth === "initial" && (
+                      <div className="px-4 pb-4 space-y-3">
+                        <div className="grid grid-cols-2 gap-3">
+                          <div className="text-xs">
+                            <span className="text-slate-500">Invested</span>
+                            <div className="mono text-slate-200 mt-0.5">
+                              E£{fmtMoney(initialInvestmentEGP)}
+                            </div>
                           </div>
-                        ) : null,
+                          <div className="text-xs">
+                            <span className="text-slate-500">
+                              Current Value
+                            </span>
+                            <div className="mono text-slate-200 mt-0.5">
+                              {(() => {
+                                const roiData = calculateROIForMonth(
+                                  history,
+                                  -1,
+                                  prices,
+                                  egpPerUsd,
+                                  initialHoldingsSnapshot,
+                                  initialInvestmentEGP,
+                                );
+                                return `E£${fmtMoney(roiData?.currentValueEGP || 0)}`;
+                              })()}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="border-t border-slate-800 pt-3">
+                          <div className="text-slate-500 text-xs mb-1">
+                            Initial portfolio allocation:
+                          </div>
+                          {ORDER.map((sym) => {
+                            const holding = initialHoldingsSnapshot[sym];
+                            const price = prices[sym];
+                            if (!holding) return null;
+
+                            const nativeValue = ASSET_META[sym].isCash
+                              ? Number(holding.value) || 0
+                              : (Number(holding.qty) || 0) *
+                                (Number(price) || 0);
+
+                            if (nativeValue < 0.01) return null;
+
+                            return (
+                              <div
+                                key={sym}
+                                className="flex justify-between text-xs"
+                              >
+                                <span className="text-slate-400">{sym}</span>
+                                <span className="mono text-slate-300">
+                                  {ASSET_META[sym].currency === "USD"
+                                    ? "$"
+                                    : "E£"}
+                                  {fmtMoney(nativeValue)}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Monthly contributions */}
+                {history.map((m, idx) => {
+                  const open = expandedMonth === idx;
+                  const d = new Date(m.date);
+                  const roiData = calculateROIForMonth(
+                    history,
+                    idx,
+                    prices,
+                    egpPerUsd,
+                    initialHoldingsSnapshot,
+                    initialInvestmentEGP,
+                  );
+
+                  return (
+                    <div
+                      key={idx}
+                      className="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden"
+                    >
+                      <button
+                        onClick={() => setExpandedMonth(open ? null : idx)}
+                        className="w-full flex items-center justify-between px-4 py-3 text-sm"
+                      >
+                        <span className="flex items-center gap-2 text-slate-300">
+                          <Clock size={14} className="text-slate-500" />{" "}
+                          {d.toLocaleDateString(undefined, {
+                            year: "numeric",
+                            month: "long",
+                            day: "numeric",
+                          })}
+                        </span>
+                        <div className="flex items-center gap-3">
+                          {roiData && (
+                            <span
+                              className={`text-xs font-medium ${roiData.gainLossEGP >= 0 ? "text-emerald-400" : "text-rose-400"}`}
+                            >
+                              {roiData.gainLossEGP >= 0 ? "+" : ""}
+                              {fmtPct(roiData.roiPercent / 100)}
+                            </span>
+                          )}
+                          {open ? (
+                            <ChevronUp size={16} className="text-slate-500" />
+                          ) : (
+                            <ChevronDown size={16} className="text-slate-500" />
+                          )}
+                        </div>
+                      </button>
+                      {open && (
+                        <div className="px-4 pb-4 space-y-3">
+                          <div className="grid grid-cols-2 gap-3">
+                            <div className="text-xs">
+                              <span className="text-slate-500">Invested</span>
+                              <div className="mono text-slate-200 mt-0.5">
+                                E£{fmtMoney(roiData?.investedEGP || 0)}
+                              </div>
+                            </div>
+                            <div className="text-xs">
+                              <span className="text-slate-500">
+                                Current Value
+                              </span>
+                              <div className="mono text-slate-200 mt-0.5">
+                                E£{fmtMoney(roiData?.currentValueEGP || 0)}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="border-t border-slate-800 pt-3">
+                            <div className="text-slate-500 text-xs mb-1">
+                              E£{fmtMoney(m.monthlyEGP)} added · $
+                              {fmtMoney(
+                                USD_POOL.reduce(
+                                  (a, s) => a + n(m.allocation[s]),
+                                  0,
+                                ),
+                              )}{" "}
+                              to Binance · E£
+                              {fmtMoney(
+                                EGP_POOL.reduce(
+                                  (a, s) => a + n(m.allocation[s]),
+                                  0,
+                                ),
+                              )}{" "}
+                              to Thndr/Safe
+                            </div>
+                            {ORDER.map((sym) =>
+                              n(m.allocation[sym]) > 0.005 ? (
+                                <div
+                                  key={sym}
+                                  className="flex justify-between text-xs"
+                                >
+                                  <span className="text-slate-400">{sym}</span>
+                                  <span className="mono text-slate-300">
+                                    {ASSET_META[sym].currency === "USD"
+                                      ? "$"
+                                      : "E£"}
+                                    {fmtMoney(m.allocation[sym])}
+                                  </span>
+                                </div>
+                              ) : null,
+                            )}
+                          </div>
+                        </div>
                       )}
                     </div>
-                  )}
-                </div>
-              );
-            })}
+                  );
+                })}
+              </>
+            )}
           </div>
         )}
       </div>

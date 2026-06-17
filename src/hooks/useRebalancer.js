@@ -14,6 +14,8 @@ export function useRebalancer() {
       : "",
   );
   const [history, setHistory] = useState([]);
+  const [initialHoldingsSnapshot, setInitialHoldingsSnapshot] = useState(null);
+  const [initialInvestmentEGP, setInitialInvestmentEGP] = useState(0);
   const [priceStatus, setPriceStatus] = useState("idle");
   const [fxStatus, setFxStatus] = useState("idle");
   const [lastFetched, setLastFetched] = useState(null);
@@ -86,6 +88,8 @@ export function useRebalancer() {
           setPrices(saved.prices || emptyPrices());
           setEgpPerUsd(saved.egpPerUsd || DEFAULT_FX_RATE);
           setHistory(saved.history || []);
+          setInitialHoldingsSnapshot(saved.initialHoldingsSnapshot || null);
+          setInitialInvestmentEGP(saved.initialInvestmentEGP || 0);
           setOnboarded(!!saved.onboarded);
         }
       } catch (e) {
@@ -110,7 +114,16 @@ export function useRebalancer() {
 
   useEffect(() => {
     if (!ready) return;
-    persist({ holdings, prices, egpPerUsd, finnhubKey, history, onboarded });
+    persist({
+      holdings,
+      prices,
+      egpPerUsd,
+      finnhubKey,
+      history,
+      onboarded,
+      initialHoldingsSnapshot,
+      initialInvestmentEGP,
+    });
   }, [
     holdings,
     prices,
@@ -118,6 +131,8 @@ export function useRebalancer() {
     finnhubKey,
     history,
     onboarded,
+    initialHoldingsSnapshot,
+    initialInvestmentEGP,
     ready,
     persist,
   ]);
@@ -165,6 +180,7 @@ export function useRebalancer() {
           egpPerUsd,
           prices: { ...prices },
           allocation: { ...draft },
+          holdingsSnapshot: { ...nextHoldings },
         },
         ...h,
       ]);
@@ -181,6 +197,8 @@ export function useRebalancer() {
     setHistory([]);
     setOnboarded(false);
     setDraft(null);
+    setInitialHoldingsSnapshot(null);
+    setInitialInvestmentEGP(0);
   }, []);
 
   return {
@@ -192,6 +210,8 @@ export function useRebalancer() {
     egpPerUsd,
     finnhubKey,
     history,
+    initialHoldingsSnapshot,
+    initialInvestmentEGP,
     priceStatus,
     fxStatus,
     lastFetched,
@@ -208,6 +228,8 @@ export function useRebalancer() {
     setDraft,
     setSplitSummary,
     setExpandedMonth,
+    setInitialHoldingsSnapshot,
+    setInitialInvestmentEGP,
     refreshLivePrices,
     refreshFx,
     persist,

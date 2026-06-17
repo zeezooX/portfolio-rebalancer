@@ -20,6 +20,7 @@ npm run test:run # Run tests once
 ## Architecture
 
 **File structure:**
+
 ```
 src/
 ├── App.jsx                          # Main app shell, tab routing, composition
@@ -29,12 +30,14 @@ src/
 │   ├── Onboarding.jsx               # Setup wizard
 │   ├── AllocBar.jsx                 # Allocation progress bar
 │   ├── NumField.jsx                 # Numeric input
-│   └── Pill.jsx                     # Badge component
+│   ├── Pill.jsx                     # Badge component
+│   └── OverallROISection.jsx        # Overall portfolio ROI display
 ├── hooks/
 │   └── useRebalancer.js             # State management & localStorage persistence
 ├── utils/
 │   ├── allocations.js               # computeAllocations, emptyHoldings, emptyPrices
-│   └── formatters.js                # n, fmtMoney, fmtQty, fmtPct
+│   ├── formatters.js                # n, fmtMoney, fmtQty, fmtPct
+│   └── roi.js                       # ROI calculations (calculateCurrentValue, calculateOverallROI, calculateROIForMonth)
 ├── constants/
 │   ├── assets.js                    # ORDER, ASSET_META, USD_POOL, EGP_POOL
 │   └── config.js                    # STORAGE_KEY, DEFAULT_FX_RATE
@@ -42,14 +45,23 @@ src/
     └── colors.js                    # colorClasses mapping
 ```
 
-**State management**: `useRebalancer` hook with LocalStorage-backed persistence (`rebalancer-state-v1`), auto-saves with 500ms debounce. Tracks holdings, prices, FX rate, contribution history.
+**State management**: `useRebalancer` hook with LocalStorage-backed persistence (`rebalancer-state-v1`), auto-saves with 500ms debounce. Tracks holdings, prices, FX rate, contribution history, and initial investment snapshot.
 
-**Data flow**: 
-1. User enters monthly EGP contribution
-2. `computeAllocations()` converts to USD, identifies underweight assets across both pools
-3. Allocation suggestions distributed proportionally to fill gaps
-4. User can edit suggestions before confirming
-5. Holdings updated, month logged to history
+**Data flow**:
+
+1. User enters initial holdings during onboarding → captured as month 0 snapshot
+2. User enters monthly EGP contribution
+3. `computeAllocations()` converts to USD, identifies underweight assets across both pools
+4. Allocation suggestions distributed proportionally to fill gaps
+5. User can edit suggestions before confirming
+6. Holdings updated, month logged to history (with `holdingsSnapshot` for ROI tracking)
+
+**ROI Tracking**: 
+- **Month 0 (Initial Investment)**: When onboarding completes, the current holdings value is captured as `initialHoldingsSnapshot` with `initialInvestmentEGP`. This is treated as the baseline investment.
+- **Monthly contributions**: Each history entry stores a `holdingsSnapshot` of the portfolio after that month's contribution.
+- The `roi.js` utilities calculate:
+  - Overall portfolio ROI: total gain/loss vs. total invested (initial + all contributions)
+  - Per-month ROI: portion of current value attributable to each contribution (including initial)
 
 **Key dependencies**: React 19, Tailwind v4, Recharts, Lucide icons, Vite PWA plugin (offline caching for CoinGecko, Finnhub, FX API).
 
@@ -58,6 +70,7 @@ src/
 ## Testing
 
 **Test structure:**
+
 ```
 src/
 ├── test/
@@ -74,6 +87,7 @@ src/
 ```
 
 **Test coverage:**
+
 - Unit tests: `formatters.js`, `allocations.js` (pure functions)
 - Hook tests: `useRebalancer` (state, persistence, actions)
 - Component tests: Presentational components (rendering, interactions)
