@@ -6,6 +6,9 @@ import {
   Trash2,
   ChevronDown,
   ChevronUp,
+  Download,
+  Upload,
+  AlertCircle,
 } from "lucide-react";
 import { ORDER, ASSET_META, USD_POOL, EGP_POOL } from "./constants/assets";
 import { computeAllocations } from "./utils/allocations";
@@ -55,9 +58,12 @@ export default function App() {
     refreshFx,
     applyMonth,
     resetAll,
+    exportData,
+    importData,
   } = useRebalancer();
 
   const [tab, setTab] = useState("holdings");
+  const [importStatus, setImportStatus] = useState(null);
 
   const isLive = useCallback(
     (sym) => {
@@ -358,6 +364,63 @@ export default function App() {
                   />
                 </label>
               </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+              <h3 className="text-sm font-medium text-slate-300 mb-3">
+                Data Management
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={exportData}
+                  className="flex items-center gap-1.5 text-xs text-slate-200 hover:text-amber-400 bg-slate-800 hover:border-amber-400/50 border border-slate-700 rounded-full px-3 py-1.5 transition-colors"
+                >
+                  <Download size={12} /> Export data
+                </button>
+                <label className="flex items-center gap-1.5 text-xs text-slate-200 hover:text-emerald-400 bg-slate-800 hover:border-emerald-400/50 border border-slate-700 rounded-full px-3 py-1.5 transition-colors cursor-pointer">
+                  <Upload size={12} /> Import data
+                  <input
+                    type="file"
+                    accept=".json,application/json"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      try {
+                        await importData(file);
+                        setImportStatus({
+                          type: "success",
+                          message: "Data imported successfully!",
+                        });
+                      } catch (err) {
+                        setImportStatus({
+                          type: "error",
+                          message: err.message || "Import failed",
+                        });
+                      }
+                      e.target.value = "";
+                    }}
+                    className="hidden"
+                  />
+                </label>
+                <button
+                  onClick={resetAll}
+                  className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-rose-400 bg-slate-800 hover:border-rose-400/50 border border-slate-700 rounded-full px-3 py-1.5 transition-colors"
+                >
+                  <Trash2 size={12} /> Reset all
+                </button>
+              </div>
+              {importStatus && (
+                <div
+                  className={`mt-3 flex items-center gap-2 text-xs ${
+                    importStatus.type === "success"
+                      ? "text-emerald-400"
+                      : "text-rose-400"
+                  }`}
+                >
+                  <AlertCircle size={12} />
+                  {importStatus.message}
+                </div>
+              )}
             </div>
 
             <button

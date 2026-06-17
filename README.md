@@ -14,6 +14,7 @@ A personal finance tool for tracking and rebalancing a multi-currency investment
 - **Monthly contribution planning**: Enter your monthly investment amount and get a split recommendation
 - **FX spread simulation**: Configurable conversion fee (EGP per USD) applied to new contributions
 - **ROI tracking**: View returns for your initial investment (month 0) and each monthly contribution
+- **Export/Import**: Backup and restore your portfolio data as JSON files
 - **Progress tracking**: Visual allocation bars show current vs. target percentages
 - **PWA support**: Install as a standalone app with offline caching
 - **Local storage**: All data persists locally — no backend required
@@ -121,6 +122,26 @@ The app tracks ROI for each contribution using a pro-rata allocation method:
 4. **ROI calculation**: `(current value - invested) / invested * 100`
 
 This allows you to see how each month's contribution (including your initial investment) has performed over time.
+
+### Export/Import Data
+
+**Export**: Click "Export data" in the Holdings tab to download a JSON backup file. The file includes:
+
+- All holdings (quantities and cash values)
+- Current prices
+- FX rate and spread settings
+- Contribution history with snapshots
+- Initial investment data
+
+Files are named `portfolio-rebalancer-YYYY-MM-DD.json`.
+
+**Import**: Click "Import data" and select a previously exported JSON file. The app validates the file format before loading. Import replaces all current data with the imported data.
+
+Use export to:
+
+- Backup your portfolio before major changes
+- Transfer data between devices
+- Keep versioned snapshots of your progress
 
 ## Project Structure
 

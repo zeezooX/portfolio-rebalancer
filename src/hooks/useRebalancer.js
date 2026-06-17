@@ -210,6 +210,76 @@ export function useRebalancer() {
     setFxSpread(1);
   }, []);
 
+  const exportData = useCallback(() => {
+    const data = {
+      holdings,
+      prices,
+      egpPerUsd,
+      fxSpread,
+      finnhubKey,
+      history,
+      initialHoldingsSnapshot,
+      initialInvestmentEGP,
+      onboarded,
+      exportedAt: new Date().toISOString(),
+      version: "1.0",
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `portfolio-rebalancer-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, [
+    holdings,
+    prices,
+    egpPerUsd,
+    fxSpread,
+    finnhubKey,
+    history,
+    initialHoldingsSnapshot,
+    initialInvestmentEGP,
+    onboarded,
+  ]);
+
+  const importData = useCallback((file) => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          // Validate required fields
+          if (!data.holdings || !data.prices) {
+            reject(
+              new Error("Invalid file format: missing holdings or prices"),
+            );
+            return;
+          }
+          // Import data
+          setHoldings(data.holdings || emptyHoldings());
+          setPrices(data.prices || emptyPrices());
+          setEgpPerUsd(data.egpPerUsd || DEFAULT_FX_RATE);
+          setFxSpread(data.fxSpread ?? 1);
+          setFinnhubKey(data.finnhubKey || "");
+          setHistory(data.history || []);
+          setInitialHoldingsSnapshot(data.initialHoldingsSnapshot || null);
+          setInitialInvestmentEGP(data.initialInvestmentEGP || 0);
+          setOnboarded(!!data.onboarded);
+          resolve({ success: true, message: "Data imported successfully" });
+        } catch (err) {
+          reject(new Error(`Failed to parse file: ${err.message}`));
+        }
+      };
+      reader.onerror = () => reject(new Error("Failed to read file"));
+      reader.readAsText(file);
+    });
+  }, []);
+
   return {
     ready,
     onboarded,
@@ -246,5 +316,7 @@ export function useRebalancer() {
     persist,
     applyMonth,
     resetAll,
+    exportData,
+    importData,
   };
 }

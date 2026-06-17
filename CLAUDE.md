@@ -58,6 +58,8 @@ src/
 
 **FX Spread (Conversion Fee)**: A configurable spread (default: 1 EGP/USD) is added to the mid-market FX rate when calculating USD conversions for new contributions. This simulates real-world currency conversion fees. The spread only affects new money going into USD assets (Binance), not the valuation of existing EGP holdings.
 
+**Export/Import**: Users can export their data to a JSON file (downloaded with date-stamped filename) and import it back. The exported file includes all holdings, prices, FX settings, contribution history, and initial investment snapshot. Import validates the file format before loading.
+
 **ROI Tracking**:
 
 - **Month 0 (Initial Investment)**: When onboarding completes, the current holdings value is captured as `initialHoldingsSnapshot` with `initialInvestmentEGP`. This is treated as the baseline investment.
