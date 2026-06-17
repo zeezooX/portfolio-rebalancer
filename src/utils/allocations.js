@@ -22,7 +22,10 @@ export function computeAllocations(
   prices,
   egpPerUsd,
   contributionEGP,
+  fxSpread = 0,
 ) {
+  const effectiveRate = (egpPerUsd || 1) + (fxSpread || 0);
+
   const valuesUSD = {};
   ORDER.forEach((sym) => {
     const meta = ASSET_META[sym];
@@ -34,7 +37,7 @@ export function computeAllocations(
   });
 
   const globalTotalUSD = ORDER.reduce((acc, s) => acc + valuesUSD[s], 0);
-  const globalContribUSD = n(contributionEGP) / (egpPerUsd || 1);
+  const globalContribUSD = n(contributionEGP) / effectiveRate;
   const globalTotalAfter = globalTotalUSD + globalContribUSD;
 
   const gapsUSD = {};
@@ -72,7 +75,7 @@ export function computeAllocations(
     const nativeAlloc =
       meta.currency === "USD"
         ? allocUSD[sym]
-        : allocUSD[sym] * (egpPerUsd || 1);
+        : allocUSD[sym] * effectiveRate;
     const qty = meta.isCash
       ? null
       : prices[sym] > 0
@@ -97,7 +100,7 @@ export function computeAllocations(
     globalTotalAfter,
     valuesUSD,
     toBinanceUSD,
-    toBinanceEGP: toBinanceUSD * (egpPerUsd || 1),
+    toBinanceEGP: toBinanceUSD * effectiveRate,
     toThndrSafeEGP: toThndrSafeUSD * (egpPerUsd || 1),
   };
 }

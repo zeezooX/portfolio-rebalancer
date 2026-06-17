@@ -12,6 +12,7 @@ A personal finance tool for tracking and rebalancing a multi-currency investment
 - **Multi-currency support**: Handles USD (Binance) and EGP (Thndr) assets with live FX conversion
 - **Live price tracking**: Auto-fetches crypto prices (CoinGecko) and FX rates, with optional Finnhub integration for HLAL
 - **Monthly contribution planning**: Enter your monthly investment amount and get a split recommendation
+- **FX spread simulation**: Configurable conversion fee (EGP per USD) applied to new contributions
 - **ROI tracking**: View returns for your initial investment (month 0) and each monthly contribution
 - **Progress tracking**: Visual allocation bars show current vs. target percentages
 - **PWA support**: Install as a standalone app with offline caching
@@ -77,6 +78,16 @@ The tool uses a **buy-only** strategy that directs new contributions to the most
 5. If contribution exceeds total gap, distribute leftover proportionally by target weight
 
 This ensures you're always buying what's underweight without ever needing to sell.
+
+### FX Spread (Conversion Fee)
+
+When contributing new money, you can configure an FX spread that simulates real-world currency conversion costs:
+
+- **Default**: 1 EGP per USD (typical bank/exchange markup)
+- **Applied to**: USD conversions for new contributions only (Binance purchases)
+- **Not applied to**: Existing holdings valuation or EGP assets (Thndr/Safe)
+
+For example, if the mid-market rate is 50.00 EGP/USD and your spread is 1.00, new USD purchases use an effective rate of 51.00 EGP/USD — meaning you get slightly less USD for your EGP contribution, reflecting real conversion costs.
 
 ### Data Flow
 

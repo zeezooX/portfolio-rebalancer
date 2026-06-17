@@ -49,6 +49,8 @@ export default function App() {
     setExpandedMonth,
     setInitialHoldingsSnapshot,
     setInitialInvestmentEGP,
+    setFxSpread,
+    fxSpread,
     refreshLivePrices,
     refreshFx,
     applyMonth,
@@ -65,7 +67,7 @@ export default function App() {
     [finnhubKey],
   );
 
-  const calc = computeAllocations(holdings, prices, egpPerUsd, 0);
+  const calc = computeAllocations(holdings, prices, egpPerUsd, 0, 0);
 
   // Capture initial investment value when onboarding completes
   const captureInitialInvestment = useCallback(() => {
@@ -104,7 +106,13 @@ export default function App() {
   ]);
 
   function buildDraft() {
-    const result = computeAllocations(holdings, prices, egpPerUsd, monthlyEGP);
+    const result = computeAllocations(
+      holdings,
+      prices,
+      egpPerUsd,
+      monthlyEGP,
+      fxSpread,
+    );
     const d = {};
     ORDER.forEach((sym) => {
       d[sym] = Math.round((result.perAsset[sym].nativeAlloc || 0) * 100) / 100;
@@ -312,6 +320,25 @@ export default function App() {
                   />
                   {fxStatus === "live" && <Pill tone="emerald">live</Pill>}
                   {fxStatus === "error" && <Pill tone="rose">manual</Pill>}
+                </div>
+              </div>
+              <div className="flex items-center justify-between text-sm">
+                <div>
+                  <span className="text-slate-400">
+                    FX spread (conversion fee)
+                  </span>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Added to USD → EGP rate for new contributions
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <NumField
+                    value={fxSpread}
+                    onChange={setFxSpread}
+                    decimals={2}
+                    className="w-20"
+                  />
+                  <span className="text-xs text-slate-500">EGP/$</span>
                 </div>
               </div>
               <div className="border-t border-slate-800 pt-3">

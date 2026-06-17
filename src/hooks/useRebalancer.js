@@ -8,6 +8,11 @@ export function useRebalancer() {
   const [holdings, setHoldings] = useState(emptyHoldings());
   const [prices, setPrices] = useState(emptyPrices());
   const [egpPerUsd, setEgpPerUsd] = useState(DEFAULT_FX_RATE);
+  const [fxSpread, setFxSpread] = useState(
+    localStorage.getItem(STORAGE_KEY)
+      ? (JSON.parse(localStorage.getItem(STORAGE_KEY)).fxSpread ?? 1)
+      : 1,
+  );
   const [finnhubKey, setFinnhubKey] = useState(
     localStorage.getItem(STORAGE_KEY)
       ? JSON.parse(localStorage.getItem(STORAGE_KEY)).finnhubKey || ""
@@ -87,6 +92,7 @@ export function useRebalancer() {
           setHoldings(saved.holdings || emptyHoldings());
           setPrices(saved.prices || emptyPrices());
           setEgpPerUsd(saved.egpPerUsd || DEFAULT_FX_RATE);
+          setFxSpread(saved.fxSpread ?? 1);
           setHistory(saved.history || []);
           setInitialHoldingsSnapshot(saved.initialHoldingsSnapshot || null);
           setInitialInvestmentEGP(saved.initialInvestmentEGP || 0);
@@ -118,6 +124,7 @@ export function useRebalancer() {
       holdings,
       prices,
       egpPerUsd,
+      fxSpread,
       finnhubKey,
       history,
       onboarded,
@@ -128,6 +135,7 @@ export function useRebalancer() {
     holdings,
     prices,
     egpPerUsd,
+    fxSpread,
     finnhubKey,
     history,
     onboarded,
@@ -199,6 +207,7 @@ export function useRebalancer() {
     setDraft(null);
     setInitialHoldingsSnapshot(null);
     setInitialInvestmentEGP(0);
+    setFxSpread(1);
   }, []);
 
   return {
@@ -208,6 +217,7 @@ export function useRebalancer() {
     holdings,
     prices,
     egpPerUsd,
+    fxSpread,
     finnhubKey,
     history,
     initialHoldingsSnapshot,
@@ -223,6 +233,7 @@ export function useRebalancer() {
     setCashValue,
     setPrice,
     setEgpPerUsd,
+    setFxSpread,
     setFinnhubKey,
     setMonthlyEGP,
     setDraft,

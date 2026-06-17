@@ -45,18 +45,21 @@ src/
     └── colors.js                    # colorClasses mapping
 ```
 
-**State management**: `useRebalancer` hook with LocalStorage-backed persistence (`rebalancer-state-v1`), auto-saves with 500ms debounce. Tracks holdings, prices, FX rate, contribution history, and initial investment snapshot.
+**State management**: `useRebalancer` hook with LocalStorage-backed persistence (`rebalancer-state-v1`), auto-saves with 500ms debounce. Tracks holdings, prices, FX rate, FX spread (conversion fee), contribution history, and initial investment snapshot.
 
 **Data flow**:
 
 1. User enters initial holdings during onboarding → captured as month 0 snapshot
 2. User enters monthly EGP contribution
-3. `computeAllocations()` converts to USD, identifies underweight assets across both pools
+3. `computeAllocations()` uses effective FX rate (mid rate + spread) to convert EGP to USD for new contributions
 4. Allocation suggestions distributed proportionally to fill gaps
 5. User can edit suggestions before confirming
 6. Holdings updated, month logged to history (with `holdingsSnapshot` for ROI tracking)
 
-**ROI Tracking**: 
+**FX Spread (Conversion Fee)**: A configurable spread (default: 1 EGP/USD) is added to the mid-market FX rate when calculating USD conversions for new contributions. This simulates real-world currency conversion fees. The spread only affects new money going into USD assets (Binance), not the valuation of existing EGP holdings.
+
+**ROI Tracking**:
+
 - **Month 0 (Initial Investment)**: When onboarding completes, the current holdings value is captured as `initialHoldingsSnapshot` with `initialInvestmentEGP`. This is treated as the baseline investment.
 - **Monthly contributions**: Each history entry stores a `holdingsSnapshot` of the portfolio after that month's contribution.
 - The `roi.js` utilities calculate:
