@@ -201,7 +201,7 @@ Test coverage includes:
 
 ### Optional: Finnhub API Key
 
-Get a free API key at [finnhub.io](https://finnhub.io) to enable live HLAL price fetching. Enter your key in the Settings section.
+Get a free API key at [finnhub.io](https://finnhub.io) to enable live exchange prices fetching. Enter your key in the Settings section.
 
 ## PWA Features
 

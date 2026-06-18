@@ -1,4 +1,4 @@
-import { ORDER, ASSET_META, USD_POOL, EGP_POOL } from "../constants/assets";
+import { ORDER, ASSET_META, USD_POOL } from "../constants/assets";
 import { n } from "./formatters";
 
 export function emptyHoldings() {
@@ -92,7 +92,6 @@ export function computeAllocations(
   });
 
   const toBinanceUSD = USD_POOL.reduce((a, s) => a + allocUSD[s], 0);
-  const toThndrSafeUSD = EGP_POOL.reduce((a, s) => a + allocUSD[s], 0);
 
   return {
     perAsset,
@@ -101,6 +100,6 @@ export function computeAllocations(
     valuesUSD,
     toBinanceUSD,
     toBinanceEGP: toBinanceUSD * effectiveRate,
-    toThndrSafeEGP: toThndrSafeUSD * (egpPerUsd || 1),
+    toThndrSafeEGP: contributionEGP - toBinanceUSD * effectiveRate,
   };
 }

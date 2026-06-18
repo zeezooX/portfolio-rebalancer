@@ -133,7 +133,8 @@ export default function App() {
 
   function handleApplyMonth() {
     if (!draft) return;
-    applyMonth(monthlyEGP, draft, holdings, prices, egpPerUsd);
+    const sumEGP = USD_POOL.reduce((a, s) => a + n(draft[s]), 0) * (egpPerUsd + fxSpread) + EGP_POOL.reduce((a, s) => a + n(draft[s]), 0);
+    applyMonth(sumEGP, draft, holdings, prices, egpPerUsd);
     setTab("holdings");
   }
 
@@ -219,7 +220,7 @@ export default function App() {
         )}
         {priceStatus === "live" && lastFetched && (
           <p className="text-xs text-slate-600 -mt-3 mb-4">
-            Crypto + FX updated{" "}
+            Crypto, stock, and FX updated{" "}
             {lastFetched.toLocaleTimeString([], {
               hour: "2-digit",
               minute: "2-digit",
@@ -352,7 +353,7 @@ export default function App() {
                   <span className="text-slate-400">
                     Finnhub API key{" "}
                     <span className="text-slate-600">
-                      (optional, free at finnhub.io — gets HLAL live too)
+                      (optional, free at finnhub.io — to enable live exchange prices)
                     </span>
                   </span>
                   <input
@@ -373,7 +374,7 @@ export default function App() {
               <div className="flex flex-wrap gap-2">
                 <button
                   onClick={exportData}
-                  className="flex items-center gap-1.5 text-xs text-slate-200 hover:text-amber-400 bg-slate-800 hover:border-amber-400/50 border border-slate-700 rounded-full px-3 py-1.5 transition-colors"
+                  className="flex items-center gap-1.5 text-xs text-slate-200 hover:text-amber-400 bg-slate-800 hover:border-amber-400/50 border border-slate-700 rounded-full px-3 py-1.5 transition-colors cursor-pointer"
                 >
                   <Download size={12} /> Export data
                 </button>
@@ -404,7 +405,7 @@ export default function App() {
                 </label>
                 <button
                   onClick={resetAll}
-                  className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-rose-400 bg-slate-800 hover:border-rose-400/50 border border-slate-700 rounded-full px-3 py-1.5 transition-colors"
+                  className="flex items-center gap-1.5 text-xs text-slate-200 hover:text-rose-400 bg-slate-800 hover:border-rose-400/50 border border-slate-700 rounded-full px-3 py-1.5 transition-colors cursor-pointer"
                 >
                   <Trash2 size={12} /> Reset all
                 </button>
@@ -422,13 +423,6 @@ export default function App() {
                 </div>
               )}
             </div>
-
-            <button
-              onClick={resetAll}
-              className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-rose-400 mx-auto"
-            >
-              <Trash2 size={12} /> Reset all data
-            </button>
           </div>
         )}
 

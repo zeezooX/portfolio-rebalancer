@@ -51,7 +51,7 @@ export function Onboarding({
             <label className="block text-xs text-slate-500 mb-3">
               Finnhub API key{" "}
               <span className="text-slate-600">
-                (optional, free at finnhub.io — enables a live HLAL price)
+                (optional, free at finnhub.io — enables live exchange prices)
               </span>
               <input
                 type="text"
