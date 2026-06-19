@@ -1,6 +1,7 @@
-import { useState, useEffect, useRef, useCallback } from "react";
-import { STORAGE_KEY, DEFAULT_FX_RATE } from "../constants/config";
-import { emptyHoldings, emptyPrices } from "../utils/allocations";
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import { DEFAULT_FX_RATE, STORAGE_KEY } from '../constants/config';
+import { emptyHoldings, emptyPrices } from '../utils/allocations';
 
 export function useRebalancer() {
   const [ready, setReady] = useState(false);
@@ -11,18 +12,18 @@ export function useRebalancer() {
   const [fxSpread, setFxSpread] = useState(
     localStorage.getItem(STORAGE_KEY)
       ? (JSON.parse(localStorage.getItem(STORAGE_KEY)).fxSpread ?? 1)
-      : 1,
+      : 1
   );
   const [finnhubKey, setFinnhubKey] = useState(
     localStorage.getItem(STORAGE_KEY)
-      ? JSON.parse(localStorage.getItem(STORAGE_KEY)).finnhubKey || ""
-      : "",
+      ? JSON.parse(localStorage.getItem(STORAGE_KEY)).finnhubKey || ''
+      : ''
   );
   const [history, setHistory] = useState([]);
   const [initialHoldingsSnapshot, setInitialHoldingsSnapshot] = useState(null);
   const [initialInvestmentEGP, setInitialInvestmentEGP] = useState(0);
-  const [priceStatus, setPriceStatus] = useState("idle");
-  const [fxStatus, setFxStatus] = useState("idle");
+  const [priceStatus, setPriceStatus] = useState('idle');
+  const [fxStatus, setFxStatus] = useState('idle');
   const [lastFetched, setLastFetched] = useState(null);
   const [monthlyEGP, setMonthlyEGP] = useState(0);
   const [draft, setDraft] = useState(null);
@@ -32,54 +33,52 @@ export function useRebalancer() {
   const saveTimer = useRef(null);
 
   const refreshLivePrices = useCallback(async () => {
-    setPriceStatus("loading");
+    setPriceStatus('loading');
     try {
       const res = await fetch(
-        "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,tether-gold&vs_currencies=usd",
+        'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,tether-gold&vs_currencies=usd'
       );
       const data = await res.json();
       setPrices((p) => ({
         ...p,
         BTC: data?.bitcoin?.usd ?? p.BTC,
         ETH: data?.ethereum?.usd ?? p.ETH,
-        XAUT: data?.["tether-gold"]?.usd ?? p.XAUT,
+        XAUT: data?.['tether-gold']?.usd ?? p.XAUT,
       }));
-      setPriceStatus("live");
+      setPriceStatus('live');
       setLastFetched(new Date());
     } catch (e) {
-      setPriceStatus("error");
-      console.error("Failed to fetch live prices:", e);
+      setPriceStatus('error');
+      console.error('Failed to fetch live prices:', e);
     }
 
     if (finnhubKey) {
       try {
-        const r2 = await fetch(
-          `https://finnhub.io/api/v1/quote?symbol=HLAL&token=${finnhubKey}`,
-        );
+        const r2 = await fetch(`https://finnhub.io/api/v1/quote?symbol=HLAL&token=${finnhubKey}`);
         const d2 = await r2.json();
         if (d2 && d2.c) {
           setPrices((p) => ({ ...p, HLAL: d2.c }));
         }
       } catch (e) {
-        console.error("Failed to fetch HLAL price:", e);
+        console.error('Failed to fetch HLAL price:', e);
       }
     }
   }, [finnhubKey]);
 
   const refreshFx = useCallback(async () => {
-    setFxStatus("loading");
+    setFxStatus('loading');
     try {
-      const res = await fetch("https://open.er-api.com/v6/latest/USD");
+      const res = await fetch('https://open.er-api.com/v6/latest/USD');
       const data = await res.json();
       if (data?.rates?.EGP) {
         setEgpPerUsd(data.rates.EGP);
-        setFxStatus("live");
+        setFxStatus('live');
       } else {
-        setFxStatus("error");
+        setFxStatus('error');
       }
     } catch (e) {
-      setFxStatus("error");
-      console.error("Failed to fetch FX rate:", e);
+      setFxStatus('error');
+      console.error('Failed to fetch FX rate:', e);
     }
   }, []);
 
@@ -99,7 +98,7 @@ export function useRebalancer() {
           setOnboarded(!!saved.onboarded);
         }
       } catch (e) {
-        console.error("Failed to load saved state:", e);
+        console.error('Failed to load saved state:', e);
       }
       refreshLivePrices();
       refreshFx();
@@ -113,7 +112,7 @@ export function useRebalancer() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       } catch (e) {
-        console.error("Failed to persist state:", e);
+        console.error('Failed to persist state:', e);
       }
     }, 500);
   }, []);
@@ -157,47 +156,40 @@ export function useRebalancer() {
     setPrices((p) => ({ ...p, [sym]: price }));
   }, []);
 
-  const applyMonth = useCallback(
-    (monthlyEGP, draft, holdings, prices, egpPerUsd) => {
-      if (!draft) return;
-      const nextHoldings = { ...holdings };
-      Object.keys(draft).forEach((sym) => {
-        const amount = Number.isFinite(draft[sym]) ? draft[sym] : 0;
-        const isCash = sym === "SAFE";
-        if (isCash) {
-          nextHoldings[sym] = {
-            value: Number.isFinite(holdings[sym].value)
-              ? holdings[sym].value + amount
-              : amount,
-          };
-        } else {
-          const price = Number.isFinite(prices[sym]) ? prices[sym] : 0;
-          const qtyBought = price > 0 ? amount / price : 0;
-          nextHoldings[sym] = {
-            qty: Number.isFinite(holdings[sym].qty)
-              ? holdings[sym].qty + qtyBought
-              : qtyBought,
-          };
-        }
-      });
-      setHoldings(nextHoldings);
-      setHistory((h) => [
-        {
-          date: new Date().toISOString(),
-          monthlyEGP,
-          egpPerUsd,
-          prices: { ...prices },
-          allocation: { ...draft },
-          holdingsSnapshot: { ...nextHoldings },
-        },
-        ...h,
-      ]);
-      setDraft(null);
-      setMonthlyEGP(0);
-      return nextHoldings;
-    },
-    [],
-  );
+  const applyMonth = useCallback((monthlyEGP, draft, holdings, prices, egpPerUsd) => {
+    if (!draft) return;
+    const nextHoldings = { ...holdings };
+    Object.keys(draft).forEach((sym) => {
+      const amount = Number.isFinite(draft[sym]) ? draft[sym] : 0;
+      const isCash = sym === 'SAFE';
+      if (isCash) {
+        nextHoldings[sym] = {
+          value: Number.isFinite(holdings[sym].value) ? holdings[sym].value + amount : amount,
+        };
+      } else {
+        const price = Number.isFinite(prices[sym]) ? prices[sym] : 0;
+        const qtyBought = price > 0 ? amount / price : 0;
+        nextHoldings[sym] = {
+          qty: Number.isFinite(holdings[sym].qty) ? holdings[sym].qty + qtyBought : qtyBought,
+        };
+      }
+    });
+    setHoldings(nextHoldings);
+    setHistory((h) => [
+      {
+        date: new Date().toISOString(),
+        monthlyEGP,
+        egpPerUsd,
+        prices: { ...prices },
+        allocation: { ...draft },
+        holdingsSnapshot: { ...nextHoldings },
+      },
+      ...h,
+    ]);
+    setDraft(null);
+    setMonthlyEGP(0);
+    return nextHoldings;
+  }, []);
 
   const resetAll = useCallback(() => {
     setHoldings(emptyHoldings());
@@ -222,13 +214,13 @@ export function useRebalancer() {
       initialInvestmentEGP,
       onboarded,
       exportedAt: new Date().toISOString(),
-      version: "1.0",
+      version: '1.0',
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], {
-      type: "application/json",
+      type: 'application/json',
     });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
+    const a = document.createElement('a');
     a.href = url;
     a.download = `portfolio-rebalancer-${new Date().toISOString().slice(0, 10)}.json`;
     document.body.appendChild(a);
@@ -255,9 +247,7 @@ export function useRebalancer() {
           const data = JSON.parse(e.target.result);
           // Validate required fields
           if (!data.holdings || !data.prices) {
-            reject(
-              new Error("Invalid file format: missing holdings or prices"),
-            );
+            reject(new Error('Invalid file format: missing holdings or prices'));
             return;
           }
           // Import data
@@ -265,17 +255,17 @@ export function useRebalancer() {
           setPrices(data.prices || emptyPrices());
           setEgpPerUsd(data.egpPerUsd || DEFAULT_FX_RATE);
           setFxSpread(data.fxSpread ?? 1);
-          setFinnhubKey(data.finnhubKey || "");
+          setFinnhubKey(data.finnhubKey || '');
           setHistory(data.history || []);
           setInitialHoldingsSnapshot(data.initialHoldingsSnapshot || null);
           setInitialInvestmentEGP(data.initialInvestmentEGP || 0);
           setOnboarded(!!data.onboarded);
-          resolve({ success: true, message: "Data imported successfully" });
+          resolve({ success: true, message: 'Data imported successfully' });
         } catch (err) {
           reject(new Error(`Failed to parse file: ${err.message}`));
         }
       };
-      reader.onerror = () => reject(new Error("Failed to read file"));
+      reader.onerror = () => reject(new Error('Failed to read file'));
       reader.readAsText(file);
     });
   }, []);

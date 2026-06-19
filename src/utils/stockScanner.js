@@ -8,6 +8,7 @@
  *   const results = await scanStockPrices(imageFile);
  *   // [{ ticker: 'AZG', price: 23.83552, currency: 'EGP' }, ...]
  */
+import { EGP_POOL } from '../constants/assets';
 
 // Tesseract.js is loaded lazily to avoid blocking initial page load
 let TesseractLib = null;
@@ -83,9 +84,7 @@ async function preprocessImage(imageFile) {
 /**
  * Known Egyptian fund tickers for validation.
  */
-const KNOWN_TICKERS = new Set([
-  'AZG', 'BWA', 'MTF', 'SAFE', 'HLAL', 'XAUT', 'BTC', 'ETH', 'AZG',
-]);
+const KNOWN_TICKERS = new Set(EGP_POOL.filter((ticker) => ticker !== 'SAFE')); // Exclude SAFE from known tickers
 
 /**
  * Parse OCR result text and extract ticker/price pairs using regex.
@@ -93,7 +92,7 @@ const KNOWN_TICKERS = new Set([
  */
 function parseTickerPriceFromText(text) {
   const results = [];
-  const lines = text.split('\n').filter(line => line.trim());
+  const lines = text.split('\n').filter((line) => line.trim());
 
   // Pattern: TICKER followed by optional currency and price
   // Requires: price has decimal point and is NOT followed by %
@@ -104,13 +103,21 @@ function parseTickerPriceFromText(text) {
 
   // Lines that indicate non-price content
   const skipPatterns = [
-    /fund/i, /market/i, /view/i, /news/i, /wallet/i,
-    /explore/i, /feed/i, /home/i, /favorites/i, /rumble/i,
+    /fund/i,
+    /market/i,
+    /view/i,
+    /news/i,
+    /wallet/i,
+    /explore/i,
+    /feed/i,
+    /home/i,
+    /favorites/i,
+    /rumble/i,
   ];
 
   for (const line of lines) {
     // Skip lines that look like navigation or non-price content
-    if (skipPatterns.some(pattern => pattern.test(line))) {
+    if (skipPatterns.some((pattern) => pattern.test(line))) {
       continue;
     }
 
@@ -133,7 +140,12 @@ function parseTickerPriceFromText(text) {
         if (!isNaN(price) && price > 0 && price < 100000) {
           // Check if it's a known ticker or looks like a valid ticker
           if (KNOWN_TICKERS.has(ticker) || (ticker.length >= 2 && ticker.length <= 5)) {
-            results.push({ ticker, price, currency: 'EGP', raw: `${ticker} ${price}` });
+            results.push({
+              ticker,
+              price,
+              currency: 'EGP',
+              raw: `${ticker} ${price}`,
+            });
           }
         }
       }
@@ -149,7 +161,12 @@ function parseTickerPriceFromText(text) {
 
       if (!isNaN(price) && price > 0 && price < 100000) {
         if (KNOWN_TICKERS.has(ticker) || (ticker.length >= 2 && ticker.length <= 5)) {
-          results.push({ ticker, price, currency: 'EGP', raw: `${ticker} ${price}` });
+          results.push({
+            ticker,
+            price,
+            currency: 'EGP',
+            raw: `${ticker} ${price}`,
+          });
         }
       }
     }

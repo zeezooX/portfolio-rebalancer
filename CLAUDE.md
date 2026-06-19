@@ -84,6 +84,7 @@ src/
 **Asset configuration**: `ASSET_META` defines 8 assets (HLAL, XAUT, BTC, ETH, BWA, AZG, MTF, SAFE) with target weights, currencies, and live price sources.
 
 **OCR Price Scanner**: Tesseract.js-based scanner for extracting EGP stock prices from screenshots. Key features:
+
 - Lazy-loaded to avoid blocking initial page load (shows "Loading scanner..." on first open)
 - Canvas API preprocessing (grayscale, contrast enhancement, 2x scaling)
 - Regex-based parsing for ticker/price extraction

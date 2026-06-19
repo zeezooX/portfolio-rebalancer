@@ -1,9 +1,9 @@
-import { ASSET_META } from "../constants/assets";
-import { colorClasses } from "../styles/colors";
-import { fmtMoney, fmtPct } from "../utils/formatters";
-import { AllocBar } from "./AllocBar";
-import { NumField } from "./NumField";
-import { Pill } from "./Pill";
+import { ASSET_META } from '../constants/assets';
+import { colorClasses } from '../styles/colors';
+import { fmtMoney, fmtPct } from '../utils/formatters';
+import { AllocBar } from './AllocBar';
+import { NumField } from './NumField';
+import { Pill } from './Pill';
 
 export function PoolCard({
   title,
@@ -20,11 +20,9 @@ export function PoolCard({
 }) {
   return (
     <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-      <div className="flex items-center justify-between mb-3">
+      <div className="mb-3 flex items-center justify-between">
         <h2 className="text-sm font-medium text-slate-300">{title}</h2>
-        <span className="text-xs text-slate-500">
-          target {fmtPct(targetShare)}
-        </span>
+        <span className="text-xs text-slate-500">target {fmtPct(targetShare)}</span>
       </div>
       <div className="space-y-4">
         {syms.map((sym) => {
@@ -33,9 +31,9 @@ export function PoolCard({
           const cls = colorClasses(meta.color);
           return (
             <div key={sym}>
-              <div className="flex items-center justify-between mb-1.5">
+              <div className="mb-1.5 flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className={`w-2 h-2 rounded-full ${cls.dot}`} />
+                  <span className={`h-2 w-2 rounded-full ${cls.dot}`} />
                   <span className="text-sm font-medium">{sym}</span>
                   {isLive(sym) && <Pill tone="emerald">live</Pill>}
                 </div>
@@ -43,22 +41,14 @@ export function PoolCard({
                   <div className="mono text-sm">
                     {currencySymbol}
                     {fmtMoney(
-                      meta.isCash
-                        ? holdings[sym].value
-                        : n(holdings[sym].qty) * n(prices[sym]),
+                      meta.isCash ? holdings[sym].value : n(holdings[sym].qty) * n(prices[sym])
                     )}
                   </div>
-                  <div className="text-xs text-slate-500">
-                    {fmtPct(a.currentPct)} of total
-                  </div>
+                  <div className="text-xs text-slate-500">{fmtPct(a.currentPct)} of total</div>
                 </div>
               </div>
-              <AllocBar
-                currentPct={a.currentPct}
-                targetPct={meta.weight}
-                color={meta.color}
-              />
-              <div className="flex gap-2 mt-2">
+              <AllocBar currentPct={a.currentPct} targetPct={meta.weight} color={meta.color} />
+              <div className="mt-2 flex gap-2">
                 {meta.isCash ? (
                   <label className="flex-1 text-xs text-slate-500">
                     Balance

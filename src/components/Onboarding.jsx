@@ -1,6 +1,7 @@
-import { Wallet, RefreshCw, Upload } from "lucide-react";
-import { USD_POOL } from "../constants/assets";
-import { NumField } from "./NumField";
+import { RefreshCw, Upload, Wallet } from 'lucide-react';
+
+import { EGP_POOL, USD_POOL } from '../constants/assets';
+import { NumField } from './NumField';
 
 export function Onboarding({
   holdings,
@@ -20,33 +21,30 @@ export function Onboarding({
   return (
     <div
       className="min-h-screen bg-slate-950 text-slate-100"
-      style={{ fontFamily: "Inter, system-ui, sans-serif" }}
+      style={{ fontFamily: 'Inter, system-ui, sans-serif' }}
     >
       <style>{`@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap'); .mono { font-family: 'IBM Plex Mono', monospace; }`}</style>
-      <div className="max-w-2xl mx-auto px-4 pt-8 pb-24">
-        <div className="flex items-center gap-2 mb-1">
+      <div className="mx-auto max-w-2xl px-4 pt-8 pb-24">
+        <div className="mb-1 flex items-center gap-2">
           <Wallet size={18} className="text-amber-400" />
           <h1 className="text-lg font-semibold">Set up your portfolio</h1>
         </div>
-        <p className="text-sm text-slate-500 mb-6">
-          Enter what you currently hold. Crypto prices are pulled live —
-          everything else you fill in by hand.
+        <p className="mb-6 text-sm text-slate-500">
+          Enter what you currently hold. Crypto prices are pulled live — everything else you fill in
+          by hand.
         </p>
 
-        <div className="flex gap-2 mb-5">
+        <div className="mb-5 flex gap-2">
           <button
             onClick={onRefresh}
-            className="flex items-center gap-1.5 text-xs text-slate-200 hover:text-amber-400 hover:border-amber-400/50 bg-slate-800 border border-slate-700 rounded-full px-3 py-1.5 transition-colors"
+            className="flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-200 transition-colors hover:border-amber-400/50 hover:text-amber-400"
           >
-            <RefreshCw
-              size={13}
-              className={priceStatus === "loading" ? "animate-spin" : ""}
-            />{" "}
+            <RefreshCw size={13} className={priceStatus === 'loading' ? 'animate-spin' : ''} />{' '}
             Fetch live crypto prices
           </button>
           <button
             onClick={onScanPrices}
-            className="flex items-center gap-1.5 text-xs text-slate-200 hover:text-emerald-400 hover:border-emerald-400/50 bg-slate-800 border border-slate-700 rounded-full px-3 py-1.5 transition-colors"
+            className="flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-200 transition-colors hover:border-emerald-400/50 hover:text-emerald-400"
           >
             <Upload size={13} />
             Scan prices
@@ -55,11 +53,9 @@ export function Onboarding({
 
         <div className="space-y-5">
           <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-            <h2 className="text-sm font-medium text-slate-300 mb-3">
-              Binance · USD (45% target)
-            </h2>
-            <label className="block text-xs text-slate-500 mb-3">
-              Finnhub API key{" "}
+            <h2 className="mb-3 text-sm font-medium text-slate-300">Binance · USD (45% target)</h2>
+            <label className="mb-3 block text-xs text-slate-500">
+              Finnhub API key{' '}
               <span className="text-slate-600">
                 (optional, free at finnhub.io — enables live exchange prices)
               </span>
@@ -68,12 +64,12 @@ export function Onboarding({
                 value={finnhubKey}
                 onChange={(e) => setFinnhubKey(e.target.value)}
                 placeholder="paste key here, or leave blank and enter exchange prices manually"
-                className="mt-1 w-full bg-slate-800 border border-slate-700 rounded-md px-2 py-1.5 text-sm text-slate-100 focus:outline-none focus:ring-1 focus:ring-amber-400 focus:border-amber-400"
+                className="mt-1 w-full rounded-md border border-slate-700 bg-slate-800 px-2 py-1.5 text-sm text-slate-100 focus:border-amber-400 focus:ring-1 focus:ring-amber-400 focus:outline-none"
               />
             </label>
             <div className="space-y-3">
               {USD_POOL.map((sym) => (
-                <div key={sym} className="grid grid-cols-3 gap-2 items-end">
+                <div key={sym} className="grid grid-cols-3 items-end gap-2">
                   <span className="text-sm font-medium">{sym}</span>
                   <label className="text-xs text-slate-500">
                     Qty
@@ -85,11 +81,7 @@ export function Onboarding({
                   </label>
                   <label className="text-xs text-slate-500">
                     Price $
-                    <NumField
-                      value={prices[sym]}
-                      onChange={(v) => setPrice(sym, v)}
-                      decimals={2}
-                    />
+                    <NumField value={prices[sym]} onChange={(v) => setPrice(sym, v)} decimals={2} />
                   </label>
                 </div>
               ))}
@@ -97,12 +89,12 @@ export function Onboarding({
           </div>
 
           <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-            <h2 className="text-sm font-medium text-slate-300 mb-3">
+            <h2 className="mb-3 text-sm font-medium text-slate-300">
               Thndr + Safe · EGP (55% target)
             </h2>
             <div className="space-y-3">
-              {["BWA", "AZG", "MTF"].map((sym) => (
-                <div key={sym} className="grid grid-cols-3 gap-2 items-end">
+              {EGP_POOL.filter((ticker) => ticker !== 'SAFE').map((sym) => (
+                <div key={sym} className="grid grid-cols-3 items-end gap-2">
                   <span className="text-sm font-medium">{sym}</span>
                   <label className="text-xs text-slate-500">
                     Qty
@@ -114,21 +106,17 @@ export function Onboarding({
                   </label>
                   <label className="text-xs text-slate-500">
                     Price E£
-                    <NumField
-                      value={prices[sym]}
-                      onChange={(v) => setPrice(sym, v)}
-                      decimals={2}
-                    />
+                    <NumField value={prices[sym]} onChange={(v) => setPrice(sym, v)} decimals={2} />
                   </label>
                 </div>
               ))}
-              <div className="grid grid-cols-3 gap-2 items-end">
+              <div className="grid grid-cols-3 items-end gap-2">
                 <span className="text-sm font-medium">Safe</span>
-                <label className="text-xs text-slate-500 col-span-2">
+                <label className="col-span-2 text-xs text-slate-500">
                   Balance E£
                   <NumField
                     value={holdings.SAFE.value}
-                    onChange={(v) => setCashValue("SAFE", v)}
+                    onChange={(v) => setCashValue('SAFE', v)}
                     decimals={2}
                   />
                 </label>
@@ -136,19 +124,14 @@ export function Onboarding({
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 flex items-center justify-between">
+          <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900/60 p-4">
             <span className="text-sm text-slate-400">USD → EGP rate</span>
-            <NumField
-              value={egpPerUsd}
-              onChange={setEgpPerUsd}
-              decimals={2}
-              className="w-28"
-            />
+            <NumField value={egpPerUsd} onChange={setEgpPerUsd} decimals={2} className="w-28" />
           </div>
 
           <button
             onClick={onDone}
-            className="w-full bg-amber-500 text-slate-950 font-medium rounded-lg py-2.5 text-sm"
+            className="w-full rounded-lg bg-amber-500 py-2.5 text-sm font-medium text-slate-950"
           >
             Start tracking
           </button>

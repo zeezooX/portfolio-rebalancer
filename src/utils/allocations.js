@@ -1,5 +1,5 @@
-import { ORDER, ASSET_META, USD_POOL } from "../constants/assets";
-import { n } from "./formatters";
+import { ASSET_META, ORDER, USD_POOL } from '../constants/assets';
+import { n } from './formatters';
 
 export function emptyHoldings() {
   const h = {};
@@ -17,23 +17,14 @@ export function emptyPrices() {
   return p;
 }
 
-export function computeAllocations(
-  holdings,
-  prices,
-  egpPerUsd,
-  contributionEGP,
-  fxSpread = 0,
-) {
+export function computeAllocations(holdings, prices, egpPerUsd, contributionEGP, fxSpread = 0) {
   const effectiveRate = (egpPerUsd || 1) + (fxSpread || 0);
 
   const valuesUSD = {};
   ORDER.forEach((sym) => {
     const meta = ASSET_META[sym];
-    const native = meta.isCash
-      ? n(holdings[sym].value)
-      : n(holdings[sym].qty) * n(prices[sym]);
-    valuesUSD[sym] =
-      meta.currency === "USD" ? native : native / (egpPerUsd || 1);
+    const native = meta.isCash ? n(holdings[sym].value) : n(holdings[sym].qty) * n(prices[sym]);
+    valuesUSD[sym] = meta.currency === 'USD' ? native : native / (egpPerUsd || 1);
   });
 
   const globalTotalUSD = ORDER.reduce((acc, s) => acc + valuesUSD[s], 0);
@@ -72,15 +63,8 @@ export function computeAllocations(
   const perAsset = {};
   ORDER.forEach((sym) => {
     const meta = ASSET_META[sym];
-    const nativeAlloc =
-      meta.currency === "USD"
-        ? allocUSD[sym]
-        : allocUSD[sym] * effectiveRate;
-    const qty = meta.isCash
-      ? null
-      : prices[sym] > 0
-        ? nativeAlloc / prices[sym]
-        : 0;
+    const nativeAlloc = meta.currency === 'USD' ? allocUSD[sym] : allocUSD[sym] * effectiveRate;
+    const qty = meta.isCash ? null : prices[sym] > 0 ? nativeAlloc / prices[sym] : 0;
     perAsset[sym] = {
       allocUSD: allocUSD[sym],
       nativeAlloc,

@@ -1,9 +1,10 @@
-import { describe, it, expect } from "vitest";
-import { emptyHoldings, emptyPrices, computeAllocations } from "../allocations";
+import { describe, expect, it } from 'vitest';
 
-describe("allocations", () => {
-  describe("emptyHoldings", () => {
-    it("returns object with all assets initialized correctly", () => {
+import { computeAllocations, emptyHoldings, emptyPrices } from '../allocations';
+
+describe('allocations', () => {
+  describe('emptyHoldings', () => {
+    it('returns object with all assets initialized correctly', () => {
       const holdings = emptyHoldings();
 
       expect(holdings.HLAL).toEqual({ qty: 0 });
@@ -13,8 +14,8 @@ describe("allocations", () => {
     });
   });
 
-  describe("emptyPrices", () => {
-    it("returns object with all non-cash assets at 0", () => {
+  describe('emptyPrices', () => {
+    it('returns object with all non-cash assets at 0', () => {
       const prices = emptyPrices();
 
       expect(prices.HLAL).toBe(0);
@@ -24,7 +25,7 @@ describe("allocations", () => {
     });
   });
 
-  describe("computeAllocations", () => {
+  describe('computeAllocations', () => {
     const createHoldings = (overrides) => ({
       HLAL: { qty: 10 },
       XAUT: { qty: 1 },
@@ -48,7 +49,7 @@ describe("allocations", () => {
       ...overrides,
     });
 
-    it("calculates current portfolio value correctly", () => {
+    it('calculates current portfolio value correctly', () => {
       const holdings = createHoldings();
       const prices = createPrices();
       const egpPerUsd = 50;
@@ -68,7 +69,7 @@ describe("allocations", () => {
       expect(result.globalTotalUSD).toBeCloseTo(13407, 0);
     });
 
-    it("returns zero allocations when no contribution", () => {
+    it('returns zero allocations when no contribution', () => {
       const holdings = createHoldings();
       const prices = createPrices();
 
@@ -79,7 +80,7 @@ describe("allocations", () => {
       });
     });
 
-    it("allocates contribution to underweight assets", () => {
+    it('allocates contribution to underweight assets', () => {
       // Portfolio heavily underweight in BTC
       const holdings = createHoldings({ BTC: { qty: 0 } });
       const prices = createPrices();
@@ -92,7 +93,7 @@ describe("allocations", () => {
       expect(result.perAsset.BTC.gapUSD).toBeGreaterThan(0);
     });
 
-    it("handles empty portfolio (all zeros)", () => {
+    it('handles empty portfolio (all zeros)', () => {
       const holdings = emptyHoldings();
       const prices = emptyPrices();
       const contributionEGP = 10000;
@@ -104,7 +105,7 @@ describe("allocations", () => {
       expect(result.globalTotalAfter).toBeCloseTo(200, 0); // 10000 / 50
     });
 
-    it("converts USD allocation to EGP for EGP assets", () => {
+    it('converts USD allocation to EGP for EGP assets', () => {
       const holdings = createHoldings();
       const prices = createPrices();
       const contributionEGP = 5000;
@@ -112,20 +113,14 @@ describe("allocations", () => {
       const result = computeAllocations(holdings, prices, 50, contributionEGP);
 
       // EGP assets should have nativeAlloc in EGP
-      expect(result.perAsset.BWA.nativeAlloc).toBe(
-        result.perAsset.BWA.allocUSD * 50,
-      );
-      expect(result.perAsset.SAFE.nativeAlloc).toBe(
-        result.perAsset.SAFE.allocUSD * 50,
-      );
+      expect(result.perAsset.BWA.nativeAlloc).toBe(result.perAsset.BWA.allocUSD * 50);
+      expect(result.perAsset.SAFE.nativeAlloc).toBe(result.perAsset.SAFE.allocUSD * 50);
 
       // USD assets should have nativeAlloc equal to allocUSD
-      expect(result.perAsset.BTC.nativeAlloc).toBe(
-        result.perAsset.BTC.allocUSD,
-      );
+      expect(result.perAsset.BTC.nativeAlloc).toBe(result.perAsset.BTC.allocUSD);
     });
 
-    it("calculates quantity to buy from allocation", () => {
+    it('calculates quantity to buy from allocation', () => {
       const holdings = createHoldings();
       const prices = createPrices();
       const contributionEGP = 5000;
@@ -134,17 +129,14 @@ describe("allocations", () => {
 
       // BTC qty = allocUSD / price
       if (result.perAsset.BTC.allocUSD > 0) {
-        expect(result.perAsset.BTC.qty).toBeCloseTo(
-          result.perAsset.BTC.allocUSD / prices.BTC,
-          4,
-        );
+        expect(result.perAsset.BTC.qty).toBeCloseTo(result.perAsset.BTC.allocUSD / prices.BTC, 4);
       }
 
       // SAFE (cash) has null qty
       expect(result.perAsset.SAFE.qty).toBeNull();
     });
 
-    it("calculates split between Binance (USD) and Thndr (EGP)", () => {
+    it('calculates split between Binance (USD) and Thndr (EGP)', () => {
       const holdings = createHoldings();
       const prices = createPrices();
       const contributionEGP = 5000;
@@ -156,7 +148,7 @@ describe("allocations", () => {
       expect(result.toThndrSafeEGP).toBeGreaterThanOrEqual(0);
     });
 
-    it("handles zero exchange rate gracefully", () => {
+    it('handles zero exchange rate gracefully', () => {
       const holdings = createHoldings();
       const prices = createPrices();
 

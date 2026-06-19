@@ -84,6 +84,7 @@ Upload screenshots of your trading/markets app to automatically extract EGP stoc
 **Supported formats**: JPG, PNG, GIF
 
 **Tips for best results**:
+
 - Use clear, high-contrast screenshots
 - Ensure ticker symbols and prices are clearly visible
 - Avoid screenshots with excessive UI clutter

@@ -1,28 +1,30 @@
-import { useState, useCallback } from "react";
+import { useCallback, useState } from 'react';
+
 import {
-  RefreshCw,
+  AlertCircle,
   Check,
-  Clock,
-  Trash2,
   ChevronDown,
   ChevronUp,
+  Clock,
   Download,
+  RefreshCw,
+  Trash2,
   Upload,
-  AlertCircle,
-} from "lucide-react";
-import { ORDER, ASSET_META, USD_POOL, EGP_POOL } from "./constants/assets";
-import { computeAllocations } from "./utils/allocations";
-import { fmtMoney, fmtPct, n } from "./utils/formatters";
-import { calculateROIForMonth } from "./utils/roi";
-import { useRebalancer } from "./hooks/useRebalancer";
-import { PoolCard } from "./components/PoolCard";
-import { AllocationTable } from "./components/AllocationTable";
-import { Onboarding } from "./components/Onboarding";
-import { NumField } from "./components/NumField";
-import { Pill } from "./components/Pill";
-import { OverallROISection } from "./components/OverallROISection";
-import { StockScannerModal } from "./components/StockScannerModal";
-import { ReviewScannedPricesModal } from "./components/ReviewScannedPricesModal";
+} from 'lucide-react';
+
+import { AllocationTable } from './components/AllocationTable';
+import { NumField } from './components/NumField';
+import { Onboarding } from './components/Onboarding';
+import { OverallROISection } from './components/OverallROISection';
+import { Pill } from './components/Pill';
+import { PoolCard } from './components/PoolCard';
+import { ReviewScannedPricesModal } from './components/ReviewScannedPricesModal';
+import { StockScannerModal } from './components/StockScannerModal';
+import { ASSET_META, EGP_POOL, ORDER, USD_POOL } from './constants/assets';
+import { useRebalancer } from './hooks/useRebalancer';
+import { computeAllocations } from './utils/allocations';
+import { fmtMoney, fmtPct, n } from './utils/formatters';
+import { calculateROIForMonth } from './utils/roi';
 
 export default function App() {
   const {
@@ -64,7 +66,7 @@ export default function App() {
     importData,
   } = useRebalancer();
 
-  const [tab, setTab] = useState("holdings");
+  const [tab, setTab] = useState('holdings');
   const [importStatus, setImportStatus] = useState(null);
 
   // Stock scanner state
@@ -77,7 +79,7 @@ export default function App() {
       const meta = ASSET_META[sym];
       return meta.live || (meta.liveWithKey && !!finnhubKey);
     },
-    [finnhubKey],
+    [finnhubKey]
   );
 
   const handleScanResults = useCallback(
@@ -89,9 +91,9 @@ export default function App() {
         currentPrice: prices[r.ticker] || 0,
       }));
       setScannedPrices(priceUpdates);
-      setReviewStep("review");
+      setReviewStep('review');
     },
-    [prices],
+    [prices]
   );
 
   const handleApplyScannedPrices = useCallback(() => {
@@ -108,7 +110,7 @@ export default function App() {
 
   const handleUpdateScannedPrice = useCallback((ticker, newPrice) => {
     setScannedPrices((prev) =>
-      prev.map((p) => (p.ticker === ticker ? { ...p, price: newPrice } : p)),
+      prev.map((p) => (p.ticker === ticker ? { ...p, price: newPrice } : p))
     );
   }, []);
 
@@ -129,9 +131,7 @@ export default function App() {
           : (Number(holding.qty) || 0) * (Number(price) || 0);
 
         const valueInEGP =
-          ASSET_META[sym].currency === "USD"
-            ? nativeValue * egpPerUsd
-            : nativeValue;
+          ASSET_META[sym].currency === 'USD' ? nativeValue * egpPerUsd : nativeValue;
 
         initialEGP += valueInEGP;
       });
@@ -151,13 +151,7 @@ export default function App() {
   ]);
 
   function buildDraft() {
-    const result = computeAllocations(
-      holdings,
-      prices,
-      egpPerUsd,
-      monthlyEGP,
-      fxSpread,
-    );
+    const result = computeAllocations(holdings, prices, egpPerUsd, monthlyEGP, fxSpread);
     const d = {};
     ORDER.forEach((sym) => {
       d[sym] = Math.round((result.perAsset[sym].nativeAlloc || 0) * 100) / 100;
@@ -176,12 +170,12 @@ export default function App() {
       USD_POOL.reduce((a, s) => a + n(draft[s]), 0) * (egpPerUsd + fxSpread) +
       EGP_POOL.reduce((a, s) => a + n(draft[s]), 0);
     applyMonth(sumEGP, draft, holdings, prices, egpPerUsd);
-    setTab("holdings");
+    setTab('holdings');
   }
 
   if (!ready) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400 text-sm">
+      <div className="flex min-h-screen items-center justify-center bg-slate-950 text-sm text-slate-400">
         Loading…
       </div>
     );
@@ -206,7 +200,7 @@ export default function App() {
             refreshFx();
           }}
           onScanPrices={() => {
-            setReviewStep("upload");
+            setReviewStep('upload');
             setScannerOpen(true);
           }}
           onDone={captureInitialInvestment}
@@ -214,7 +208,7 @@ export default function App() {
 
         {/* Stock Scanner Modal */}
         <StockScannerModal
-          isOpen={scannerOpen && reviewStep === "upload"}
+          isOpen={scannerOpen && reviewStep === 'upload'}
           onClose={() => {
             setScannerOpen(false);
             setReviewStep(null);
@@ -224,7 +218,7 @@ export default function App() {
         />
 
         {/* Review Scanned Prices Modal */}
-        {scannerOpen && reviewStep === "review" && (
+        {scannerOpen && reviewStep === 'review' && (
           <ReviewScannedPricesModal
             isOpen={true}
             scannedPrices={scannedPrices}
@@ -241,13 +235,10 @@ export default function App() {
     );
   }
 
-  const binanceUSD = USD_POOL.reduce(
+  const binanceUSD = USD_POOL.reduce((a, s) => a + calc.perAsset[s].currentValueUSD, 0);
+  const thndrUSD = EGP_POOL.filter((ticker) => ticker !== 'SAFE').reduce(
     (a, s) => a + calc.perAsset[s].currentValueUSD,
-    0,
-  );
-  const thndrUSD = ["BWA", "AZG", "MTF"].reduce(
-    (a, s) => a + calc.perAsset[s].currentValueUSD,
-    0,
+    0
   );
   const safeUSD = calc.perAsset.SAFE.currentValueUSD;
   const totalUSD = calc.globalTotalUSD;
@@ -255,27 +246,23 @@ export default function App() {
   return (
     <div
       className="min-h-screen bg-slate-950 text-slate-100"
-      style={{ fontFamily: "Inter, system-ui, sans-serif" }}
+      style={{ fontFamily: 'Inter, system-ui, sans-serif' }}
     >
       <style>{`@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap'); .mono { font-family: 'IBM Plex Mono', monospace; }`}</style>
 
-      <div className="max-w-2xl mx-auto px-4 pt-6 pb-24">
-        <header className="flex items-center justify-between mb-5">
+      <div className="mx-auto max-w-2xl px-4 pt-6 pb-24">
+        <header className="mb-5 flex items-center justify-between">
           <div>
-            <h1 className="text-lg font-semibold tracking-tight">
-              Portfolio Rebalancer
-            </h1>
-            <p className="text-xs text-slate-500">
-              Buy-only · never sells what you hold
-            </p>
+            <h1 className="text-lg font-semibold tracking-tight">Portfolio Rebalancer</h1>
+            <p className="text-xs text-slate-500">Buy-only · never sells what you hold</p>
           </div>
           <div className="flex items-center gap-2">
             <button
               onClick={() => {
-                setReviewStep("upload");
+                setReviewStep('upload');
                 setScannerOpen(true);
               }}
-              className="flex items-center gap-1.5 text-xs text-slate-200 hover:text-emerald-400 hover:border-emerald-400/50 bg-slate-800 border border-slate-700 rounded-full px-3 py-1.5 transition-colors"
+              className="flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-200 transition-colors hover:border-emerald-400/50 hover:text-emerald-400"
             >
               <Upload size={13} />
               Scan prices
@@ -285,44 +272,36 @@ export default function App() {
                 refreshLivePrices();
                 refreshFx();
               }}
-              disabled={priceStatus === "loading"}
-              className="flex items-center gap-1.5 text-xs text-slate-200 hover:text-amber-400 hover:border-amber-400/50 bg-slate-800 border border-slate-700 rounded-full px-3 py-1.5 transition-colors disabled:opacity-60"
+              disabled={priceStatus === 'loading'}
+              className="flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-200 transition-colors hover:border-amber-400/50 hover:text-amber-400 disabled:opacity-60"
             >
-              <RefreshCw
-                size={13}
-                className={priceStatus === "loading" ? "animate-spin" : ""}
-              />
-              {priceStatus === "loading" ? "Refreshing…" : "Refresh prices"}
+              <RefreshCw size={13} className={priceStatus === 'loading' ? 'animate-spin' : ''} />
+              {priceStatus === 'loading' ? 'Refreshing…' : 'Refresh prices'}
             </button>
           </div>
         </header>
 
-        {priceStatus === "error" && (
-          <p className="text-xs text-rose-400 -mt-3 mb-4">
-            Couldn't reach the live price feed — you can still edit prices by
-            hand below.
+        {priceStatus === 'error' && (
+          <p className="-mt-3 mb-4 text-xs text-rose-400">
+            Couldn't reach the live price feed — you can still edit prices by hand below.
           </p>
         )}
-        {priceStatus === "live" && lastFetched && (
-          <p className="text-xs text-slate-600 -mt-3 mb-4">
-            Crypto, stock, and FX updated at{" "}
+        {priceStatus === 'live' && lastFetched && (
+          <p className="-mt-3 mb-4 text-xs text-slate-600">
+            Crypto, stock, and FX updated at{' '}
             {lastFetched.toLocaleTimeString([], {
-              hour: "2-digit",
-              minute: "2-digit",
+              hour: '2-digit',
+              minute: '2-digit',
             })}
           </p>
         )}
 
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 mb-5">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs uppercase tracking-wide text-slate-500">
-              Total portfolio
-            </span>
-            <span className="mono text-xl font-semibold">
-              ${fmtMoney(totalUSD)}
-            </span>
+        <div className="mb-5 rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <span className="text-xs tracking-wide text-slate-500 uppercase">Total portfolio</span>
+            <span className="mono text-xl font-semibold">${fmtMoney(totalUSD)}</span>
           </div>
-          <div className="flex h-2.5 w-full rounded-full overflow-hidden bg-slate-800">
+          <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-800">
             <div
               className="bg-amber-500"
               style={{
@@ -340,39 +319,39 @@ export default function App() {
               style={{ width: `${totalUSD ? (safeUSD / totalUSD) * 100 : 0}%` }}
             />
           </div>
-          <div className="flex justify-between mt-2 text-xs text-slate-400">
+          <div className="mt-2 flex justify-between text-xs text-slate-400">
             <span>
-              Binance {fmtPct(totalUSD ? binanceUSD / totalUSD : 0)}{" "}
+              Binance {fmtPct(totalUSD ? binanceUSD / totalUSD : 0)}{' '}
               <span className="text-slate-600">/ 45%</span>
             </span>
             <span>
-              Thndr {fmtPct(totalUSD ? thndrUSD / totalUSD : 0)}{" "}
+              Thndr {fmtPct(totalUSD ? thndrUSD / totalUSD : 0)}{' '}
               <span className="text-slate-600">/ 40%</span>
             </span>
             <span>
-              Safe {fmtPct(totalUSD ? safeUSD / totalUSD : 0)}{" "}
+              Safe {fmtPct(totalUSD ? safeUSD / totalUSD : 0)}{' '}
               <span className="text-slate-600">/ 15%</span>
             </span>
           </div>
         </div>
 
-        <nav className="flex gap-1 mb-5 bg-slate-900 rounded-full p-1 border border-slate-800">
+        <nav className="mb-5 flex gap-1 rounded-full border border-slate-800 bg-slate-900 p-1">
           {[
-            ["holdings", "Holdings"],
-            ["rebalance", "This month"],
-            ["history", "History"],
+            ['holdings', 'Holdings'],
+            ['rebalance', 'This month'],
+            ['history', 'History'],
           ].map(([key, label]) => (
             <button
               key={key}
               onClick={() => setTab(key)}
-              className={`flex-1 text-sm rounded-full py-1.5 transition ${tab === key ? "bg-amber-500 text-slate-950 font-medium" : "text-slate-400"}`}
+              className={`flex-1 rounded-full py-1.5 text-sm transition ${tab === key ? 'bg-amber-500 font-medium text-slate-950' : 'text-slate-400'}`}
             >
               {label}
             </button>
           ))}
         </nav>
 
-        {tab === "holdings" && (
+        {tab === 'holdings' && (
           <div className="space-y-5">
             <PoolCard
               title="Binance · USD"
@@ -400,7 +379,7 @@ export default function App() {
               currencySymbol="E£"
             />
 
-            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-3">
+            <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4">
               <div className="flex items-center justify-between text-sm">
                 <span className="text-slate-400">USD → EGP rate</span>
                 <div className="flex items-center gap-2">
@@ -410,36 +389,28 @@ export default function App() {
                     decimals={2}
                     className="w-28"
                   />
-                  {fxStatus === "live" && <Pill tone="emerald">live</Pill>}
-                  {fxStatus === "error" && <Pill tone="rose">manual</Pill>}
+                  {fxStatus === 'live' && <Pill tone="emerald">live</Pill>}
+                  {fxStatus === 'error' && <Pill tone="rose">manual</Pill>}
                 </div>
               </div>
               <div className="flex items-center justify-between text-sm">
                 <div>
-                  <span className="text-slate-400">
-                    FX spread (conversion fee)
-                  </span>
-                  <p className="text-xs text-slate-600 mt-0.5">
+                  <span className="text-slate-400">FX spread (conversion fee)</span>
+                  <p className="mt-0.5 text-xs text-slate-600">
                     Added to USD → EGP rate for new contributions
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <NumField
-                    value={fxSpread}
-                    onChange={setFxSpread}
-                    decimals={2}
-                    className="w-20"
-                  />
+                  <NumField value={fxSpread} onChange={setFxSpread} decimals={2} className="w-20" />
                   <span className="text-xs text-slate-500">EGP/$</span>
                 </div>
               </div>
               <div className="border-t border-slate-800 pt-3">
                 <label className="block text-sm">
                   <span className="text-slate-400">
-                    Finnhub API key{" "}
+                    Finnhub API key{' '}
                     <span className="text-slate-600">
-                      (optional, free at finnhub.io — to enable live exchange
-                      prices)
+                      (optional, free at finnhub.io — to enable live exchange prices)
                     </span>
                   </span>
                   <input
@@ -447,24 +418,22 @@ export default function App() {
                     value={finnhubKey}
                     onChange={(e) => setFinnhubKey(e.target.value)}
                     placeholder="paste key to enable live exchange prices"
-                    className="mt-1 w-full bg-slate-800 border border-slate-700 rounded-md px-2 py-1.5 text-sm text-slate-100 focus:outline-none focus:ring-1 focus:ring-amber-400 focus:border-amber-400"
+                    className="mt-1 w-full rounded-md border border-slate-700 bg-slate-800 px-2 py-1.5 text-sm text-slate-100 focus:border-amber-400 focus:ring-1 focus:ring-amber-400 focus:outline-none"
                   />
                 </label>
               </div>
             </div>
 
             <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-              <h3 className="text-sm font-medium text-slate-300 mb-3">
-                Data Management
-              </h3>
+              <h3 className="mb-3 text-sm font-medium text-slate-300">Data Management</h3>
               <div className="flex flex-wrap gap-2">
                 <button
                   onClick={exportData}
-                  className="flex items-center gap-1.5 text-xs text-slate-200 hover:text-amber-400 bg-slate-800 hover:border-amber-400/50 border border-slate-700 rounded-full px-3 py-1.5 transition-colors cursor-pointer"
+                  className="flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-200 transition-colors hover:border-amber-400/50 hover:text-amber-400"
                 >
                   <Download size={12} /> Export data
                 </button>
-                <label className="flex items-center gap-1.5 text-xs text-slate-200 hover:text-emerald-400 bg-slate-800 hover:border-emerald-400/50 border border-slate-700 rounded-full px-3 py-1.5 transition-colors cursor-pointer">
+                <label className="flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-200 transition-colors hover:border-emerald-400/50 hover:text-emerald-400">
                   <Upload size={12} /> Import data
                   <input
                     type="file"
@@ -475,23 +444,23 @@ export default function App() {
                       try {
                         await importData(file);
                         setImportStatus({
-                          type: "success",
-                          message: "Data imported successfully!",
+                          type: 'success',
+                          message: 'Data imported successfully!',
                         });
                       } catch (err) {
                         setImportStatus({
-                          type: "error",
-                          message: err.message || "Import failed",
+                          type: 'error',
+                          message: err.message || 'Import failed',
                         });
                       }
-                      e.target.value = "";
+                      e.target.value = '';
                     }}
                     className="hidden"
                   />
                 </label>
                 <button
                   onClick={resetAll}
-                  className="flex items-center gap-1.5 text-xs text-slate-200 hover:text-rose-400 bg-slate-800 hover:border-rose-400/50 border border-slate-700 rounded-full px-3 py-1.5 transition-colors cursor-pointer"
+                  className="flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-200 transition-colors hover:border-rose-400/50 hover:text-rose-400"
                 >
                   <Trash2 size={12} /> Reset all
                 </button>
@@ -499,9 +468,7 @@ export default function App() {
               {importStatus && (
                 <div
                   className={`mt-3 flex items-center gap-2 text-xs ${
-                    importStatus.type === "success"
-                      ? "text-emerald-400"
-                      : "text-rose-400"
+                    importStatus.type === 'success' ? 'text-emerald-400' : 'text-rose-400'
                   }`}
                 >
                   <AlertCircle size={12} />
@@ -512,29 +479,21 @@ export default function App() {
           </div>
         )}
 
-        {tab === "rebalance" && (
+        {tab === 'rebalance' && (
           <div className="space-y-5">
-            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-3">
+            <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4">
               <p className="text-xs text-slate-500">
-                Enter what you're adding this month in EGP. The tool works out
-                how much to convert to USD for Binance and how much to keep in
-                EGP for Thndr/Safe, based on whichever assets are furthest below
-                target.
+                Enter what you're adding this month in EGP. The tool works out how much to convert
+                to USD for Binance and how much to keep in EGP for Thndr/Safe, based on whichever
+                assets are furthest below target.
               </p>
               <label className="block">
-                <span className="text-xs text-slate-500">
-                  Monthly contribution (EGP)
-                </span>
-                <NumField
-                  value={monthlyEGP}
-                  onChange={setMonthlyEGP}
-                  decimals={2}
-                  suffix="EGP"
-                />
+                <span className="text-xs text-slate-500">Monthly contribution (EGP)</span>
+                <NumField value={monthlyEGP} onChange={setMonthlyEGP} decimals={2} suffix="EGP" />
               </label>
               <button
                 onClick={buildDraft}
-                className="w-full bg-amber-500 text-slate-950 font-medium rounded-lg py-2 text-sm"
+                className="w-full rounded-lg bg-amber-500 py-2 text-sm font-medium text-slate-950"
               >
                 Calculate split & allocation
               </button>
@@ -542,22 +501,18 @@ export default function App() {
 
             {draft && splitSummary && (
               <>
-                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-2 text-sm">
-                  <div className="flex justify-between items-baseline">
-                    <span className="text-slate-400">
-                      Convert to USD → Binance
-                    </span>
+                <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-sm">
+                  <div className="flex items-baseline justify-between">
+                    <span className="text-slate-400">Convert to USD → Binance</span>
                     <span className="mono text-amber-400">
-                      E£{fmtMoney(splitSummary.toBinanceEGP)}{" "}
-                      <span className="text-slate-500 text-xs">
+                      E£{fmtMoney(splitSummary.toBinanceEGP)}{' '}
+                      <span className="text-xs text-slate-500">
                         (≈ ${fmtMoney(splitSummary.toBinanceUSD)})
                       </span>
                     </span>
                   </div>
-                  <div className="flex justify-between items-baseline">
-                    <span className="text-slate-400">
-                      Keep in EGP → Thndr/Safe
-                    </span>
+                  <div className="flex items-baseline justify-between">
+                    <span className="text-slate-400">Keep in EGP → Thndr/Safe</span>
                     <span className="mono text-emerald-400">
                       E£{fmtMoney(splitSummary.toThndrSafeEGP)}
                     </span>
@@ -583,7 +538,7 @@ export default function App() {
                 />
                 <button
                   onClick={handleApplyMonth}
-                  className="w-full flex items-center justify-center gap-2 bg-emerald-500 text-slate-950 font-medium rounded-lg py-2.5 text-sm"
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-500 py-2.5 text-sm font-medium text-slate-950"
                 >
                   <Check size={16} /> Confirm & add to holdings
                 </button>
@@ -592,7 +547,7 @@ export default function App() {
           </div>
         )}
 
-        {tab === "history" && (
+        {tab === 'history' && (
           <div className="space-y-5">
             {/* Overall Portfolio ROI */}
             {(history.length > 0 || initialHoldingsSnapshot) && (
@@ -607,29 +562,22 @@ export default function App() {
 
             {/* Monthly ROI breakdown */}
             {!initialHoldingsSnapshot && history.length === 0 ? (
-              <p className="text-sm text-slate-500 text-center py-8">
-                No months logged yet.
-              </p>
+              <p className="py-8 text-center text-sm text-slate-500">No months logged yet.</p>
             ) : (
               <>
-                <h2 className="text-sm font-medium text-slate-400 px-1">
-                  Performance by Month
-                </h2>
+                <h2 className="px-1 text-sm font-medium text-slate-400">Performance by Month</h2>
 
                 {/* Month 0: Initial Investment */}
                 {initialHoldingsSnapshot && (
-                  <div className="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
+                  <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900/60">
                     <button
                       onClick={() =>
-                        setExpandedMonth(
-                          expandedMonth === "initial" ? null : "initial",
-                        )
+                        setExpandedMonth(expandedMonth === 'initial' ? null : 'initial')
                       }
-                      className="w-full flex items-center justify-between px-4 py-3 text-sm"
+                      className="flex w-full items-center justify-between px-4 py-3 text-sm"
                     >
                       <span className="flex items-center gap-2 text-slate-300">
-                        <Clock size={14} className="text-slate-500" /> Initial
-                        Investment
+                        <Clock size={14} className="text-slate-500" /> Initial Investment
                       </span>
                       <div className="flex items-center gap-3">
                         {(() => {
@@ -639,41 +587,39 @@ export default function App() {
                             prices,
                             egpPerUsd,
                             initialHoldingsSnapshot,
-                            initialInvestmentEGP,
+                            initialInvestmentEGP
                           );
                           if (roiData) {
                             return (
                               <span
-                                className={`text-xs font-medium ${roiData.gainLossEGP >= 0 ? "text-emerald-400" : "text-rose-400"}`}
+                                className={`text-xs font-medium ${roiData.gainLossEGP >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}
                               >
-                                {roiData.gainLossEGP >= 0 ? "+" : ""}
+                                {roiData.gainLossEGP >= 0 ? '+' : ''}
                                 {fmtPct(roiData.roiPercent / 100)}
                               </span>
                             );
                           }
                           return null;
                         })()}
-                        {expandedMonth === "initial" ? (
+                        {expandedMonth === 'initial' ? (
                           <ChevronUp size={16} className="text-slate-500" />
                         ) : (
                           <ChevronDown size={16} className="text-slate-500" />
                         )}
                       </div>
                     </button>
-                    {expandedMonth === "initial" && (
-                      <div className="px-4 pb-4 space-y-3">
+                    {expandedMonth === 'initial' && (
+                      <div className="space-y-3 px-4 pb-4">
                         <div className="grid grid-cols-2 gap-3">
                           <div className="text-xs">
                             <span className="text-slate-500">Invested</span>
-                            <div className="mono text-slate-200 mt-0.5">
+                            <div className="mono mt-0.5 text-slate-200">
                               E£{fmtMoney(initialInvestmentEGP)}
                             </div>
                           </div>
                           <div className="text-xs">
-                            <span className="text-slate-500">
-                              Current Value
-                            </span>
-                            <div className="mono text-slate-200 mt-0.5">
+                            <span className="text-slate-500">Current Value</span>
+                            <div className="mono mt-0.5 text-slate-200">
                               {(() => {
                                 const roiData = calculateROIForMonth(
                                   history,
@@ -681,7 +627,7 @@ export default function App() {
                                   prices,
                                   egpPerUsd,
                                   initialHoldingsSnapshot,
-                                  initialInvestmentEGP,
+                                  initialInvestmentEGP
                                 );
                                 return `E£${fmtMoney(roiData?.currentValueEGP || 0)}`;
                               })()}
@@ -689,7 +635,7 @@ export default function App() {
                           </div>
                         </div>
                         <div className="border-t border-slate-800 pt-3">
-                          <div className="text-slate-500 text-xs mb-1">
+                          <div className="mb-1 text-xs text-slate-500">
                             Initial portfolio allocation:
                           </div>
                           {ORDER.map((sym) => {
@@ -699,21 +645,15 @@ export default function App() {
 
                             const nativeValue = ASSET_META[sym].isCash
                               ? Number(holding.value) || 0
-                              : (Number(holding.qty) || 0) *
-                                (Number(price) || 0);
+                              : (Number(holding.qty) || 0) * (Number(price) || 0);
 
                             if (nativeValue < 0.01) return null;
 
                             return (
-                              <div
-                                key={sym}
-                                className="flex justify-between text-xs"
-                              >
+                              <div key={sym} className="flex justify-between text-xs">
                                 <span className="text-slate-400">{sym}</span>
                                 <span className="mono text-slate-300">
-                                  {ASSET_META[sym].currency === "USD"
-                                    ? "$"
-                                    : "E£"}
+                                  {ASSET_META[sym].currency === 'USD' ? '$' : 'E£'}
                                   {fmtMoney(nativeValue)}
                                 </span>
                               </div>
@@ -735,32 +675,32 @@ export default function App() {
                     prices,
                     egpPerUsd,
                     initialHoldingsSnapshot,
-                    initialInvestmentEGP,
+                    initialInvestmentEGP
                   );
 
                   return (
                     <div
                       key={idx}
-                      className="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden"
+                      className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900/60"
                     >
                       <button
                         onClick={() => setExpandedMonth(open ? null : idx)}
-                        className="w-full flex items-center justify-between px-4 py-3 text-sm"
+                        className="flex w-full items-center justify-between px-4 py-3 text-sm"
                       >
                         <span className="flex items-center gap-2 text-slate-300">
-                          <Clock size={14} className="text-slate-500" />{" "}
+                          <Clock size={14} className="text-slate-500" />{' '}
                           {d.toLocaleDateString(undefined, {
-                            year: "numeric",
-                            month: "long",
-                            day: "numeric",
+                            year: 'numeric',
+                            month: 'long',
+                            day: 'numeric',
                           })}
                         </span>
                         <div className="flex items-center gap-3">
                           {roiData && (
                             <span
-                              className={`text-xs font-medium ${roiData.gainLossEGP >= 0 ? "text-emerald-400" : "text-rose-400"}`}
+                              className={`text-xs font-medium ${roiData.gainLossEGP >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}
                             >
-                              {roiData.gainLossEGP >= 0 ? "+" : ""}
+                              {roiData.gainLossEGP >= 0 ? '+' : ''}
                               {fmtPct(roiData.roiPercent / 100)}
                             </span>
                           )}
@@ -772,56 +712,39 @@ export default function App() {
                         </div>
                       </button>
                       {open && (
-                        <div className="px-4 pb-4 space-y-3">
+                        <div className="space-y-3 px-4 pb-4">
                           <div className="grid grid-cols-2 gap-3">
                             <div className="text-xs">
                               <span className="text-slate-500">Invested</span>
-                              <div className="mono text-slate-200 mt-0.5">
+                              <div className="mono mt-0.5 text-slate-200">
                                 E£{fmtMoney(roiData?.investedEGP || 0)}
                               </div>
                             </div>
                             <div className="text-xs">
-                              <span className="text-slate-500">
-                                Current Value
-                              </span>
-                              <div className="mono text-slate-200 mt-0.5">
+                              <span className="text-slate-500">Current Value</span>
+                              <div className="mono mt-0.5 text-slate-200">
                                 E£{fmtMoney(roiData?.currentValueEGP || 0)}
                               </div>
                             </div>
                           </div>
                           <div className="border-t border-slate-800 pt-3">
-                            <div className="text-slate-500 text-xs mb-1">
+                            <div className="mb-1 text-xs text-slate-500">
                               E£{fmtMoney(m.monthlyEGP)} added · $
-                              {fmtMoney(
-                                USD_POOL.reduce(
-                                  (a, s) => a + n(m.allocation[s]),
-                                  0,
-                                ),
-                              )}{" "}
-                              to Binance · E£
-                              {fmtMoney(
-                                EGP_POOL.reduce(
-                                  (a, s) => a + n(m.allocation[s]),
-                                  0,
-                                ),
-                              )}{" "}
-                              to Thndr/Safe
+                              {fmtMoney(USD_POOL.reduce((a, s) => a + n(m.allocation[s]), 0))} to
+                              Binance · E£
+                              {fmtMoney(EGP_POOL.reduce((a, s) => a + n(m.allocation[s]), 0))} to
+                              Thndr/Safe
                             </div>
                             {ORDER.map((sym) =>
                               n(m.allocation[sym]) > 0.005 ? (
-                                <div
-                                  key={sym}
-                                  className="flex justify-between text-xs"
-                                >
+                                <div key={sym} className="flex justify-between text-xs">
                                   <span className="text-slate-400">{sym}</span>
                                   <span className="mono text-slate-300">
-                                    {ASSET_META[sym].currency === "USD"
-                                      ? "$"
-                                      : "E£"}
+                                    {ASSET_META[sym].currency === 'USD' ? '$' : 'E£'}
                                     {fmtMoney(m.allocation[sym])}
                                   </span>
                                 </div>
-                              ) : null,
+                              ) : null
                             )}
                           </div>
                         </div>
@@ -836,7 +759,7 @@ export default function App() {
 
         {/* Stock Scanner Modal */}
         <StockScannerModal
-          isOpen={scannerOpen && reviewStep === "upload"}
+          isOpen={scannerOpen && reviewStep === 'upload'}
           onClose={() => {
             setScannerOpen(false);
             setReviewStep(null);
@@ -846,7 +769,7 @@ export default function App() {
         />
 
         {/* Review Scanned Prices Modal */}
-        {scannerOpen && reviewStep === "review" && (
+        {scannerOpen && reviewStep === 'review' && (
           <ReviewScannedPricesModal
             isOpen={true}
             scannedPrices={scannedPrices}

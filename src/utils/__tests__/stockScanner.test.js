@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
+
 import { _internal } from '../stockScanner';
 
 const { parseTickerPriceFromText, KNOWN_TICKERS } = _internal;
@@ -64,7 +65,7 @@ describe('parseTickerPriceFromText', () => {
 
     // Should only match actual ticker/price pairs, not fund names
     expect(results).toHaveLength(2);
-    expect(results.map(r => r.ticker)).toEqual(['AZG', 'BWA']);
+    expect(results.map((r) => r.ticker)).toEqual(['AZG', 'BWA']);
   });
 
   it('should handle OCR misreads (MTE instead of MTF)', () => {
@@ -78,7 +79,7 @@ describe('parseTickerPriceFromText', () => {
 
     // MTE is not in known tickers but matches the 2-5 char pattern
     expect(results).toHaveLength(3);
-    expect(results.map(r => r.ticker)).toEqual(['AZG', 'BWA', 'MTE']);
+    expect(results.map((r) => r.ticker)).toEqual(['AZG', 'BWA', 'MTE']);
   });
 
   it('should reject tickers that are too long', () => {

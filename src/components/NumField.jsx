@@ -1,12 +1,6 @@
-import { useState, useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from 'react';
 
-export function NumField({
-  value,
-  onChange,
-  decimals = 2,
-  suffix,
-  className = "",
-}) {
+export function NumField({ value, onChange, decimals = 2, suffix, className = '' }) {
   const [local, setLocal] = useState(String(value ?? 0));
   const prevValueRef = useRef(value);
 
@@ -28,12 +22,10 @@ export function NumField({
           const v = parseFloat(local);
           onChange(Number.isFinite(v) ? v : 0);
         }}
-        className="w-full bg-slate-800 border border-slate-700 rounded-md px-2 py-1 text-sm text-slate-100 focus:outline-none focus:ring-1 focus:ring-amber-400 focus:border-amber-400"
+        className="w-full rounded-md border border-slate-700 bg-slate-800 px-2 py-1 text-sm text-slate-100 focus:border-amber-400 focus:ring-1 focus:ring-amber-400 focus:outline-none"
         step={decimals === 0 ? 1 : 1 / Math.pow(10, decimals)}
       />
-      {suffix ? (
-        <span className="text-xs text-slate-500 w-10">{suffix}</span>
-      ) : null}
+      {suffix ? <span className="w-10 text-xs text-slate-500">{suffix}</span> : null}
     </div>
   );
 }

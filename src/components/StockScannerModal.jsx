@@ -1,6 +1,8 @@
-import { useState, useCallback, useEffect } from "react";
-import { Upload, Scan, X, Check, AlertCircle, Loader } from "lucide-react";
-import { scanStockPrices } from "../utils/stockScanner";
+import { useCallback, useEffect, useState } from 'react';
+
+import { AlertCircle, Check, Loader, Scan, Upload, X } from 'lucide-react';
+
+import { scanStockPrices } from '../utils/stockScanner';
 
 /**
  * StockScannerModal component
@@ -32,8 +34,8 @@ export function StockScannerModal({ isOpen, onClose, onResults }) {
   }, [isOpen, loadingTesseract, scanning]);
 
   const handleFile = useCallback((file) => {
-    if (!file.type.startsWith("image/")) {
-      setError("Please select an image file");
+    if (!file.type.startsWith('image/')) {
+      setError('Please select an image file');
       return;
     }
 
@@ -49,9 +51,9 @@ export function StockScannerModal({ isOpen, onClose, onResults }) {
   const handleDrag = useCallback((e) => {
     e.preventDefault();
     e.stopPropagation();
-    if (e.type === "dragenter" || e.type === "dragover") {
+    if (e.type === 'dragenter' || e.type === 'dragover') {
       setDragActive(true);
-    } else if (e.type === "dragleave") {
+    } else if (e.type === 'dragleave') {
       setDragActive(false);
     }
   }, []);
@@ -66,7 +68,7 @@ export function StockScannerModal({ isOpen, onClose, onResults }) {
         handleFile(e.dataTransfer.files[0]);
       }
     },
-    [handleFile],
+    [handleFile]
   );
 
   const handleScan = useCallback(async () => {
@@ -83,7 +85,7 @@ export function StockScannerModal({ isOpen, onClose, onResults }) {
       setResults(scanResults);
       onResults?.(scanResults);
     } catch (err) {
-      setError(err.message || "Failed to scan image");
+      setError(err.message || 'Failed to scan image');
     } finally {
       setScanning(false);
     }
@@ -105,67 +107,55 @@ export function StockScannerModal({ isOpen, onClose, onResults }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
-      <div className="bg-gray-900 rounded-2xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+      <div className="mx-4 max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-gray-900">
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-700">
-          <h2 className="text-xl font-semibold text-white flex items-center gap-2">
-            <Scan className="w-6 h-6 text-cyan-400" />
+        <div className="flex items-center justify-between border-b border-gray-700 p-6">
+          <h2 className="flex items-center gap-2 text-xl font-semibold text-white">
+            <Scan className="h-6 w-6 text-cyan-400" />
             Stock Price Scanner
           </h2>
           <button
             onClick={handleClose}
-            className="p-2 hover:bg-gray-800 rounded-lg transition-colors"
+            className="rounded-lg p-2 transition-colors hover:bg-gray-800"
           >
-            <X className="w-5 h-5 text-gray-400" />
+            <X className="h-5 w-5 text-gray-400" />
           </button>
         </div>
 
         {/* Content */}
-        <div className="p-6 space-y-4">
+        <div className="space-y-4 p-6">
           {/* Upload Area */}
           {!selectedFile && (
             <>
               {loadingTesseract ? (
                 <div className="flex flex-col items-center justify-center py-12">
-                  <Loader className="w-12 h-12 text-cyan-400 animate-spin mb-4" />
-                  <p className="text-gray-300 font-medium">
-                    Loading scanner...
-                  </p>
-                  <p className="text-gray-500 text-sm mt-2">
-                    This only happens once
-                  </p>
+                  <Loader className="mb-4 h-12 w-12 animate-spin text-cyan-400" />
+                  <p className="font-medium text-gray-300">Loading scanner...</p>
+                  <p className="mt-2 text-sm text-gray-500">This only happens once</p>
                 </div>
               ) : (
                 <div
-                  className={`
-                    border-2 border-dashed rounded-xl p-8 text-center
-                    transition-colors cursor-pointer
-                    ${
-                      dragActive
-                        ? "border-cyan-400 bg-cyan-400/10"
-                        : "border-gray-600 hover:border-cyan-400"
-                    }
-                  `}
+                  className={`cursor-pointer rounded-xl border-2 border-dashed p-8 text-center transition-colors ${
+                    dragActive
+                      ? 'border-cyan-400 bg-cyan-400/10'
+                      : 'border-gray-600 hover:border-cyan-400'
+                  } `}
                   onDragEnter={handleDrag}
                   onDragLeave={handleDrag}
                   onDragOver={handleDrag}
                   onDrop={handleDrop}
-                  onClick={() => document.getElementById("file-input")?.click()}
+                  onClick={() => document.getElementById('file-input')?.click()}
                 >
-                  <Upload className="w-12 h-12 mx-auto text-gray-500 mb-4" />
-                  <p className="text-gray-300 font-medium">
+                  <Upload className="mx-auto mb-4 h-12 w-12 text-gray-500" />
+                  <p className="font-medium text-gray-300">
                     Drop a screenshot here, or click to select
                   </p>
-                  <p className="text-gray-500 text-sm mt-2">
-                    Supports JPG, PNG, GIF
-                  </p>
+                  <p className="mt-2 text-sm text-gray-500">Supports JPG, PNG, GIF</p>
                   <input
                     id="file-input"
                     type="file"
                     accept="image/*"
-                    onChange={(e) =>
-                      e.target.files?.[0] && handleFile(e.target.files[0])
-                    }
+                    onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
                     className="hidden"
                   />
                 </div>
@@ -180,7 +170,7 @@ export function StockScannerModal({ isOpen, onClose, onResults }) {
                 <img
                   src={previewUrl}
                   alt="Preview"
-                  className="w-full h-auto rounded-lg max-h-64 object-contain bg-gray-800"
+                  className="h-auto max-h-64 w-full rounded-lg bg-gray-800 object-contain"
                 />
                 <button
                   onClick={() => {
@@ -189,18 +179,18 @@ export function StockScannerModal({ isOpen, onClose, onResults }) {
                     setResults([]);
                     setError(null);
                   }}
-                  className="absolute top-2 right-2 p-2 bg-gray-900/90 hover:bg-red-500 rounded-full transition-colors"
+                  className="absolute top-2 right-2 rounded-full bg-gray-900/90 p-2 transition-colors hover:bg-red-500"
                 >
-                  <X className="w-4 h-4 text-white" />
+                  <X className="h-4 w-4 text-white" />
                 </button>
               </div>
 
               {!scanning && results.length === 0 && !error && (
                 <button
                   onClick={handleScan}
-                  className="w-full py-3 bg-cyan-500 hover:bg-cyan-400 text-black font-semibold rounded-lg transition-colors flex items-center justify-center gap-2"
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-cyan-500 py-3 font-semibold text-black transition-colors hover:bg-cyan-400"
                 >
-                  <Scan className="w-5 h-5" />
+                  <Scan className="h-5 w-5" />
                   Scan for Stock Prices
                 </button>
               )}
@@ -210,26 +200,24 @@ export function StockScannerModal({ isOpen, onClose, onResults }) {
           {/* Progress */}
           {scanning && (
             <div className="space-y-2">
-              <div className="h-2 bg-gray-700 rounded-full overflow-hidden">
+              <div className="h-2 overflow-hidden rounded-full bg-gray-700">
                 <div
                   className="h-full bg-gradient-to-r from-cyan-500 to-emerald-500 transition-all duration-300"
                   style={{ width: `${progress * 100}%` }}
                 />
               </div>
-              <p className="text-gray-400 text-sm text-center">
-                {progress < 0.3 && "Preprocessing image..."}
-                {progress >= 0.3 &&
-                  progress < 0.8 &&
-                  "Running OCR (this may take a moment)..."}
-                {progress >= 0.8 && "Processing results..."}
+              <p className="text-center text-sm text-gray-400">
+                {progress < 0.3 && 'Preprocessing image...'}
+                {progress >= 0.3 && progress < 0.8 && 'Running OCR (this may take a moment)...'}
+                {progress >= 0.8 && 'Processing results...'}
               </p>
             </div>
           )}
 
           {/* Error */}
           {error && (
-            <div className="p-4 bg-red-500/10 border border-red-500/30 rounded-lg flex items-start gap-3">
-              <AlertCircle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
+            <div className="flex items-start gap-3 rounded-lg border border-red-500/30 bg-red-500/10 p-4">
+              <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-red-400" />
               <p className="text-red-400">{error}</p>
             </div>
           )}
@@ -237,19 +225,19 @@ export function StockScannerModal({ isOpen, onClose, onResults }) {
           {/* Results */}
           {results.length > 0 && (
             <div className="space-y-3">
-              <h3 className="text-lg font-semibold text-white flex items-center gap-2">
-                <Check className="w-5 h-5 text-emerald-400" />
-                Found {results.length} stock{results.length !== 1 ? "s" : ""}
+              <h3 className="flex items-center gap-2 text-lg font-semibold text-white">
+                <Check className="h-5 w-5 text-emerald-400" />
+                Found {results.length} stock{results.length !== 1 ? 's' : ''}
               </h3>
-              <p className="text-gray-400 text-sm">
+              <p className="text-sm text-gray-400">
                 Click "Continue" to review and apply these prices.
               </p>
               <button
                 onClick={() => onResults?.(results)}
-                className="w-full py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-lg transition-colors flex items-center justify-center gap-2"
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-500 py-3 font-semibold text-slate-950 transition-colors hover:bg-emerald-400"
               >
                 Continue
-                <Check className="w-5 h-5" />
+                <Check className="h-5 w-5" />
               </button>
             </div>
           )}

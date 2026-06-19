@@ -1,8 +1,8 @@
-import { defineConfig } from "vite";
-import react, { reactCompilerPreset } from "@vitejs/plugin-react";
-import babel from "@rolldown/plugin-babel";
-import tailwindcss from "@tailwindcss/vite";
-import { VitePWA } from "vite-plugin-pwa";
+import babel from '@rolldown/plugin-babel';
+import tailwindcss from '@tailwindcss/vite';
+import react, { reactCompilerPreset } from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -11,24 +11,24 @@ export default defineConfig({
     babel({ presets: [reactCompilerPreset()] }),
     tailwindcss(),
     VitePWA({
-      registerType: "autoUpdate",
+      registerType: 'autoUpdate',
       devOptions: { enabled: true },
       manifest: {
-        name: "Portfolio Rebalancer",
-        short_name: "Rebalancer",
-        description: "Buy-only monthly rebalancing across Binance and Thndr",
-        theme_color: "#020617",
-        background_color: "#020617",
-        display: "standalone",
-        start_url: "/",
+        name: 'Portfolio Rebalancer',
+        short_name: 'Rebalancer',
+        description: 'Buy-only monthly rebalancing across Binance and Thndr',
+        theme_color: '#020617',
+        background_color: '#020617',
+        display: 'standalone',
+        start_url: '/',
         icons: [
-          { src: "pwa-192x192.png", sizes: "192x192", type: "image/png" },
-          { src: "pwa-512x512.png", sizes: "512x512", type: "image/png" },
+          { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
           {
-            src: "pwa-512x512.png",
-            sizes: "512x512",
-            type: "image/png",
-            purpose: "maskable",
+            src: 'pwa-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
           },
         ],
       },
@@ -36,27 +36,27 @@ export default defineConfig({
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/api\.coingecko\.com\/.*/i,
-            handler: "NetworkFirst",
+            handler: 'NetworkFirst',
             options: {
-              cacheName: "crypto-prices",
+              cacheName: 'crypto-prices',
               networkTimeoutSeconds: 5,
               expiration: { maxAgeSeconds: 3600 },
             },
           },
           {
             urlPattern: /^https:\/\/open\.er-api\.com\/.*/i,
-            handler: "NetworkFirst",
+            handler: 'NetworkFirst',
             options: {
-              cacheName: "fx-rate",
+              cacheName: 'fx-rate',
               networkTimeoutSeconds: 5,
               expiration: { maxAgeSeconds: 21600 },
             },
           },
           {
             urlPattern: /^https:\/\/finnhub\.io\/.*/i,
-            handler: "NetworkFirst",
+            handler: 'NetworkFirst',
             options: {
-              cacheName: "hlal-price",
+              cacheName: 'hlal-price',
               networkTimeoutSeconds: 5,
               expiration: { maxAgeSeconds: 3600 },
             },
@@ -67,7 +67,7 @@ export default defineConfig({
   ],
   test: {
     globals: true,
-    environment: "jsdom",
-    setupFiles: "./src/test/setup.js",
+    environment: 'jsdom',
+    setupFiles: './src/test/setup.js',
   },
 });

@@ -1,21 +1,22 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
-import { renderHook, act } from "@testing-library/react";
-import { useRebalancer } from "../useRebalancer";
+import { act, renderHook } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { useRebalancer } from '../useRebalancer';
 
 // Mock fetch to prevent network calls during tests
 global.fetch = vi.fn(() =>
   Promise.resolve({
     json: () => Promise.resolve({}),
-  }),
+  })
 );
 
-describe("useRebalancer", () => {
+describe('useRebalancer', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.clearAllMocks();
   });
 
-  it("initializes with empty holdings and default values", async () => {
+  it('initializes with empty holdings and default values', async () => {
     const { result } = renderHook(() => useRebalancer());
 
     // Wait for ready state
@@ -29,7 +30,7 @@ describe("useRebalancer", () => {
     expect(result.current.onboarded).toBe(false);
   });
 
-  it("loads saved state from localStorage", async () => {
+  it('loads saved state from localStorage', async () => {
     const savedState = {
       holdings: {
         HLAL: { qty: 10 },
@@ -38,11 +39,11 @@ describe("useRebalancer", () => {
       },
       prices: { BTC: 50000 },
       egpPerUsd: 50,
-      finnhubKey: "test-key",
-      history: [{ date: "2024-01-01", monthlyEGP: 5000 }],
+      finnhubKey: 'test-key',
+      history: [{ date: '2024-01-01', monthlyEGP: 5000 }],
       onboarded: true,
     };
-    localStorage.setItem("rebalancer-state-v1", JSON.stringify(savedState));
+    localStorage.setItem('rebalancer-state-v1', JSON.stringify(savedState));
 
     const { result } = renderHook(() => useRebalancer());
 
@@ -56,7 +57,7 @@ describe("useRebalancer", () => {
     expect(result.current.history.length).toBe(1);
   });
 
-  it("persists state to localStorage with debounce", async () => {
+  it('persists state to localStorage with debounce', async () => {
     vi.useFakeTimers();
     const { result } = renderHook(() => useRebalancer());
 
@@ -74,15 +75,15 @@ describe("useRebalancer", () => {
     });
 
     await vi.waitFor(() => {
-      const saved = JSON.parse(localStorage.getItem("rebalancer-state-v1"));
+      const saved = JSON.parse(localStorage.getItem('rebalancer-state-v1'));
       expect(saved.onboarded).toBe(true);
     });
 
     vi.useRealTimers();
   });
 
-  describe("setQty", () => {
-    it("updates quantity for an asset", async () => {
+  describe('setQty', () => {
+    it('updates quantity for an asset', async () => {
       const { result } = renderHook(() => useRebalancer());
 
       await vi.waitFor(() => expect(result.current.ready).toBe(true), {
@@ -90,15 +91,15 @@ describe("useRebalancer", () => {
       });
 
       act(() => {
-        result.current.setQty("BTC", 1.5);
+        result.current.setQty('BTC', 1.5);
       });
 
       expect(result.current.holdings.BTC.qty).toBe(1.5);
     });
   });
 
-  describe("setCashValue", () => {
-    it("updates cash value for SAFE asset", async () => {
+  describe('setCashValue', () => {
+    it('updates cash value for SAFE asset', async () => {
       const { result } = renderHook(() => useRebalancer());
 
       await vi.waitFor(() => expect(result.current.ready).toBe(true), {
@@ -106,15 +107,15 @@ describe("useRebalancer", () => {
       });
 
       act(() => {
-        result.current.setCashValue("SAFE", 15000);
+        result.current.setCashValue('SAFE', 15000);
       });
 
       expect(result.current.holdings.SAFE.value).toBe(15000);
     });
   });
 
-  describe("setPrice", () => {
-    it("updates price for an asset", async () => {
+  describe('setPrice', () => {
+    it('updates price for an asset', async () => {
       const { result } = renderHook(() => useRebalancer());
 
       await vi.waitFor(() => expect(result.current.ready).toBe(true), {
@@ -122,22 +123,22 @@ describe("useRebalancer", () => {
       });
 
       act(() => {
-        result.current.setPrice("BTC", 55000);
+        result.current.setPrice('BTC', 55000);
       });
 
       expect(result.current.prices.BTC).toBe(55000);
     });
   });
 
-  describe("resetAll", () => {
-    it("clears all state to initial values", async () => {
+  describe('resetAll', () => {
+    it('clears all state to initial values', async () => {
       localStorage.setItem(
-        "rebalancer-state-v1",
+        'rebalancer-state-v1',
         JSON.stringify({
           holdings: { BTC: { qty: 1 } },
           onboarded: true,
-          history: [{ date: "2024-01-01" }],
-        }),
+          history: [{ date: '2024-01-01' }],
+        })
       );
 
       const { result } = renderHook(() => useRebalancer());
@@ -157,8 +158,8 @@ describe("useRebalancer", () => {
     });
   });
 
-  describe("applyMonth", () => {
-    it("updates holdings based on allocation", async () => {
+  describe('applyMonth', () => {
+    it('updates holdings based on allocation', async () => {
       const { result } = renderHook(() => useRebalancer());
 
       await vi.waitFor(() => expect(result.current.ready).toBe(true), {
@@ -182,7 +183,7 @@ describe("useRebalancer", () => {
       expect(result.current.holdings.SAFE.value).toBe(10000);
     });
 
-    it("adds entry to history", async () => {
+    it('adds entry to history', async () => {
       const { result } = renderHook(() => useRebalancer());
 
       await vi.waitFor(() => expect(result.current.ready).toBe(true), {
