@@ -1,4 +1,4 @@
-import { Wallet, RefreshCw } from "lucide-react";
+import { Wallet, RefreshCw, Upload } from "lucide-react";
 import { USD_POOL } from "../constants/assets";
 import { NumField } from "./NumField";
 
@@ -15,6 +15,7 @@ export function Onboarding({
   priceStatus,
   onRefresh,
   onDone,
+  onScanPrices,
 }) {
   return (
     <div
@@ -32,16 +33,25 @@ export function Onboarding({
           everything else you fill in by hand.
         </p>
 
-        <button
-          onClick={onRefresh}
-          className="flex items-center gap-1.5 text-xs text-slate-200 hover:text-amber-400 hover:border-amber-400/50 bg-slate-800 border border-slate-700 rounded-full px-3 py-1.5 mb-5 transition-colors"
-        >
-          <RefreshCw
-            size={13}
-            className={priceStatus === "loading" ? "animate-spin" : ""}
-          />{" "}
-          Fetch live crypto prices
-        </button>
+        <div className="flex gap-2 mb-5">
+          <button
+            onClick={onRefresh}
+            className="flex items-center gap-1.5 text-xs text-slate-200 hover:text-amber-400 hover:border-amber-400/50 bg-slate-800 border border-slate-700 rounded-full px-3 py-1.5 transition-colors"
+          >
+            <RefreshCw
+              size={13}
+              className={priceStatus === "loading" ? "animate-spin" : ""}
+            />{" "}
+            Fetch live crypto prices
+          </button>
+          <button
+            onClick={onScanPrices}
+            className="flex items-center gap-1.5 text-xs text-slate-200 hover:text-emerald-400 hover:border-emerald-400/50 bg-slate-800 border border-slate-700 rounded-full px-3 py-1.5 transition-colors"
+          >
+            <Upload size={13} />
+            Scan prices
+          </button>
+        </div>
 
         <div className="space-y-5">
           <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
@@ -57,7 +67,7 @@ export function Onboarding({
                 type="text"
                 value={finnhubKey}
                 onChange={(e) => setFinnhubKey(e.target.value)}
-                placeholder="paste key here, or leave blank and enter HLAL's price manually"
+                placeholder="paste key here, or leave blank and enter exchange prices manually"
                 className="mt-1 w-full bg-slate-800 border border-slate-700 rounded-md px-2 py-1.5 text-sm text-slate-100 focus:outline-none focus:ring-1 focus:ring-amber-400 focus:border-amber-400"
               />
             </label>

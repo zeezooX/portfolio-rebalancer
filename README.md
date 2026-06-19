@@ -18,6 +18,7 @@ A personal finance tool for tracking and rebalancing a multi-currency investment
 - **Progress tracking**: Visual allocation bars show current vs. target percentages
 - **PWA support**: Install as a standalone app with offline caching
 - **Local storage**: All data persists locally — no backend required
+- **OCR Price Scanner**: Upload screenshots of your trading app to automatically extract stock prices using Tesseract.js OCR
 
 ## Portfolio Allocation
 
@@ -65,6 +66,27 @@ Open `http://localhost:5175` (or the next available port) in your browser.
 | `npm run lint`     | Run ESLint                            |
 | `npm test`         | Run Vitest tests (watch mode)         |
 | `npm run test:run` | Run tests once (CI mode)              |
+
+## OCR Price Scanner
+
+Upload screenshots of your trading/markets app to automatically extract EGP stock prices (BWA, AZG, MTF):
+
+1. Click the scan button (header or onboarding screen)
+2. Drop a screenshot or click to select
+3. Wait for OCR processing (Tesseract.js runs locally in your browser)
+4. Review detected prices and edit if needed
+5. Apply to update your portfolio prices
+
+**Smart correction**: The scanner auto-corrects OCR misreads — if a detected ticker differs by one character from a known ticker (e.g., "8WA" → "BWA"), it will suggest the correction.
+
+**Privacy**: All OCR processing happens locally in your browser. No images are uploaded to external servers.
+
+**Supported formats**: JPG, PNG, GIF
+
+**Tips for best results**:
+- Use clear, high-contrast screenshots
+- Ensure ticker symbols and prices are clearly visible
+- Avoid screenshots with excessive UI clutter
 
 ## How It Works
 
@@ -155,13 +177,16 @@ src/
 │   ├── AllocBar.jsx                 # Allocation progress bar
 │   ├── NumField.jsx                 # Numeric input component
 │   ├── Pill.jsx                     # Badge component
-│   └── OverallROISection.jsx        # Overall portfolio ROI display
+│   ├── OverallROISection.jsx        # Overall portfolio ROI display
+│   ├── StockScannerModal.jsx        # OCR upload/scan modal
+│   └── ReviewScannedPricesModal.jsx # Review and edit scanned prices
 ├── hooks/
 │   └── useRebalancer.js             # State management & persistence
 ├── utils/
 │   ├── allocations.js               # Core rebalancing math
 │   ├── formatters.js                # Display formatting utilities
-│   └── roi.js                       # ROI calculations (month 0 + monthly contributions)
+│   ├── roi.js                       # ROI calculations (month 0 + monthly contributions)
+│   └── stockScanner.js              # Browser-based OCR using Tesseract.js
 ├── constants/
 │   ├── assets.js                    # Asset definitions & weights
 │   └── config.js                    # App configuration
@@ -188,6 +213,7 @@ Test coverage includes:
 - Unit tests for utility functions and allocation math
 - Hook tests for state management and persistence
 - Component tests for UI rendering and interactions
+- OCR tests for ticker/price extraction from text
 
 ## API Integration
 
@@ -220,6 +246,7 @@ This app is a Progressive Web App:
 - **Vite PWA Plugin** — Service worker generation
 - **Vitest** — Testing framework
 - **Testing Library** — Component testing utilities
+- **Tesseract.js** — Browser-based OCR for price scanning
 
 ## License
 

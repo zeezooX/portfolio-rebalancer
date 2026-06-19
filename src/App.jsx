@@ -21,6 +21,8 @@ import { Onboarding } from "./components/Onboarding";
 import { NumField } from "./components/NumField";
 import { Pill } from "./components/Pill";
 import { OverallROISection } from "./components/OverallROISection";
+import { StockScannerModal } from "./components/StockScannerModal";
+import { ReviewScannedPricesModal } from "./components/ReviewScannedPricesModal";
 
 export default function App() {
   const {
@@ -65,6 +67,11 @@ export default function App() {
   const [tab, setTab] = useState("holdings");
   const [importStatus, setImportStatus] = useState(null);
 
+  // Stock scanner state
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [scannedPrices, setScannedPrices] = useState([]);
+  const [reviewStep, setReviewStep] = useState(null);
+
   const isLive = useCallback(
     (sym) => {
       const meta = ASSET_META[sym];
@@ -72,6 +79,38 @@ export default function App() {
     },
     [finnhubKey],
   );
+
+  const handleScanResults = useCallback(
+    (results) => {
+      // Map scanned results to price updates for EGP assets
+      const priceUpdates = results.map((r) => ({
+        ticker: r.ticker,
+        price: r.price,
+        currentPrice: prices[r.ticker] || 0,
+      }));
+      setScannedPrices(priceUpdates);
+      setReviewStep("review");
+    },
+    [prices],
+  );
+
+  const handleApplyScannedPrices = useCallback(() => {
+    // Update prices for each scanned ticker
+    scannedPrices.forEach(({ ticker, price }) => {
+      if (ticker && price > 0) {
+        setPrice(ticker, price);
+      }
+    });
+    setScannedPrices([]);
+    setReviewStep(null);
+    setScannerOpen(false);
+  }, [scannedPrices, setPrice]);
+
+  const handleUpdateScannedPrice = useCallback((ticker, newPrice) => {
+    setScannedPrices((prev) =>
+      prev.map((p) => (p.ticker === ticker ? { ...p, price: newPrice } : p)),
+    );
+  }, []);
 
   const calc = computeAllocations(holdings, prices, egpPerUsd, 0, 0);
 
@@ -133,7 +172,9 @@ export default function App() {
 
   function handleApplyMonth() {
     if (!draft) return;
-    const sumEGP = USD_POOL.reduce((a, s) => a + n(draft[s]), 0) * (egpPerUsd + fxSpread) + EGP_POOL.reduce((a, s) => a + n(draft[s]), 0);
+    const sumEGP =
+      USD_POOL.reduce((a, s) => a + n(draft[s]), 0) * (egpPerUsd + fxSpread) +
+      EGP_POOL.reduce((a, s) => a + n(draft[s]), 0);
     applyMonth(sumEGP, draft, holdings, prices, egpPerUsd);
     setTab("holdings");
   }
@@ -148,23 +189,55 @@ export default function App() {
 
   if (!onboarded) {
     return (
-      <Onboarding
-        holdings={holdings}
-        prices={prices}
-        setQty={setQty}
-        setCashValue={setCashValue}
-        setPrice={setPrice}
-        egpPerUsd={egpPerUsd}
-        setEgpPerUsd={setEgpPerUsd}
-        finnhubKey={finnhubKey}
-        setFinnhubKey={setFinnhubKey}
-        priceStatus={priceStatus}
-        onRefresh={() => {
-          refreshLivePrices();
-          refreshFx();
-        }}
-        onDone={captureInitialInvestment}
-      />
+      <>
+        <Onboarding
+          holdings={holdings}
+          prices={prices}
+          setQty={setQty}
+          setCashValue={setCashValue}
+          setPrice={setPrice}
+          egpPerUsd={egpPerUsd}
+          setEgpPerUsd={setEgpPerUsd}
+          finnhubKey={finnhubKey}
+          setFinnhubKey={setFinnhubKey}
+          priceStatus={priceStatus}
+          onRefresh={() => {
+            refreshLivePrices();
+            refreshFx();
+          }}
+          onScanPrices={() => {
+            setReviewStep("upload");
+            setScannerOpen(true);
+          }}
+          onDone={captureInitialInvestment}
+        />
+
+        {/* Stock Scanner Modal */}
+        <StockScannerModal
+          isOpen={scannerOpen && reviewStep === "upload"}
+          onClose={() => {
+            setScannerOpen(false);
+            setReviewStep(null);
+            setScannedPrices([]);
+          }}
+          onResults={handleScanResults}
+        />
+
+        {/* Review Scanned Prices Modal */}
+        {scannerOpen && reviewStep === "review" && (
+          <ReviewScannedPricesModal
+            isOpen={true}
+            scannedPrices={scannedPrices}
+            onUpdatePrice={handleUpdateScannedPrice}
+            onApply={handleApplyScannedPrices}
+            onClose={() => {
+              setScannerOpen(false);
+              setReviewStep(null);
+              setScannedPrices([]);
+            }}
+          />
+        )}
+      </>
     );
   }
 
@@ -196,20 +269,32 @@ export default function App() {
               Buy-only · never sells what you hold
             </p>
           </div>
-          <button
-            onClick={() => {
-              refreshLivePrices();
-              refreshFx();
-            }}
-            disabled={priceStatus === "loading"}
-            className="flex items-center gap-1.5 text-xs text-slate-200 hover:text-amber-400 hover:border-amber-400/50 bg-slate-800 border border-slate-700 rounded-full px-3 py-1.5 transition-colors disabled:opacity-60"
-          >
-            <RefreshCw
-              size={13}
-              className={priceStatus === "loading" ? "animate-spin" : ""}
-            />
-            {priceStatus === "loading" ? "Refreshing…" : "Refresh prices"}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                setReviewStep("upload");
+                setScannerOpen(true);
+              }}
+              className="flex items-center gap-1.5 text-xs text-slate-200 hover:text-emerald-400 hover:border-emerald-400/50 bg-slate-800 border border-slate-700 rounded-full px-3 py-1.5 transition-colors"
+            >
+              <Upload size={13} />
+              Scan prices
+            </button>
+            <button
+              onClick={() => {
+                refreshLivePrices();
+                refreshFx();
+              }}
+              disabled={priceStatus === "loading"}
+              className="flex items-center gap-1.5 text-xs text-slate-200 hover:text-amber-400 hover:border-amber-400/50 bg-slate-800 border border-slate-700 rounded-full px-3 py-1.5 transition-colors disabled:opacity-60"
+            >
+              <RefreshCw
+                size={13}
+                className={priceStatus === "loading" ? "animate-spin" : ""}
+              />
+              {priceStatus === "loading" ? "Refreshing…" : "Refresh prices"}
+            </button>
+          </div>
         </header>
 
         {priceStatus === "error" && (
@@ -220,7 +305,7 @@ export default function App() {
         )}
         {priceStatus === "live" && lastFetched && (
           <p className="text-xs text-slate-600 -mt-3 mb-4">
-            Crypto, stock, and FX updated{" "}
+            Crypto, stock, and FX updated at{" "}
             {lastFetched.toLocaleTimeString([], {
               hour: "2-digit",
               minute: "2-digit",
@@ -353,14 +438,15 @@ export default function App() {
                   <span className="text-slate-400">
                     Finnhub API key{" "}
                     <span className="text-slate-600">
-                      (optional, free at finnhub.io — to enable live exchange prices)
+                      (optional, free at finnhub.io — to enable live exchange
+                      prices)
                     </span>
                   </span>
                   <input
                     type="text"
                     value={finnhubKey}
                     onChange={(e) => setFinnhubKey(e.target.value)}
-                    placeholder="paste key to enable live HLAL price"
+                    placeholder="paste key to enable live exchange prices"
                     className="mt-1 w-full bg-slate-800 border border-slate-700 rounded-md px-2 py-1.5 text-sm text-slate-100 focus:outline-none focus:ring-1 focus:ring-amber-400 focus:border-amber-400"
                   />
                 </label>
@@ -746,6 +832,32 @@ export default function App() {
               </>
             )}
           </div>
+        )}
+
+        {/* Stock Scanner Modal */}
+        <StockScannerModal
+          isOpen={scannerOpen && reviewStep === "upload"}
+          onClose={() => {
+            setScannerOpen(false);
+            setReviewStep(null);
+            setScannedPrices([]);
+          }}
+          onResults={handleScanResults}
+        />
+
+        {/* Review Scanned Prices Modal */}
+        {scannerOpen && reviewStep === "review" && (
+          <ReviewScannedPricesModal
+            isOpen={true}
+            scannedPrices={scannedPrices}
+            onUpdatePrice={handleUpdateScannedPrice}
+            onApply={handleApplyScannedPrices}
+            onClose={() => {
+              setScannerOpen(false);
+              setReviewStep(null);
+              setScannedPrices([]);
+            }}
+          />
         )}
       </div>
     </div>
