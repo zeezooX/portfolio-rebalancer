@@ -177,8 +177,8 @@ describe('useRebalancer', () => {
         result.current.applyMonth(10000, draft, holdings, prices, 50);
       });
 
-      // BTC: 0.1 + (5000 / 50000) = 0.2
-      expect(result.current.holdings.BTC.qty).toBe(0.2);
+      // BTC: 0.1 + ((5000 / 50000) * (1 - 0.0001)) = 0.19999
+      expect(result.current.holdings.BTC.qty).toBe(0.19999);
       // SAFE: 5000 + 5000 = 10000
       expect(result.current.holdings.SAFE.value).toBe(10000);
     });

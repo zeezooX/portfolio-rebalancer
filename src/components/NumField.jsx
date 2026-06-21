@@ -20,7 +20,9 @@ export function NumField({ value, onChange, decimals = 2, suffix, className = ''
         onChange={(e) => setLocal(e.target.value)}
         onBlur={() => {
           const v = parseFloat(local);
-          onChange(Number.isFinite(v) ? v : 0);
+          const num = Number.isFinite(v) ? v : 0;
+          // decimals === 0 means "whole units only" (e.g. Thndr shares)
+          onChange(decimals === 0 ? Math.round(num) : num);
         }}
         className="w-full rounded-md border border-slate-700 bg-slate-800 px-2 py-1 text-sm text-slate-100 focus:border-amber-400 focus:ring-1 focus:ring-amber-400 focus:outline-none"
         step={decimals === 0 ? 1 : 1 / Math.pow(10, decimals)}

@@ -12,8 +12,12 @@ A personal finance tool for tracking and rebalancing a multi-currency investment
 - **Multi-currency support**: Handles USD (Binance) and EGP (Thndr) assets with live FX conversion
 - **Live price tracking**: Auto-fetches crypto prices (CoinGecko) and FX rates, with optional Finnhub integration for HLAL
 - **Monthly contribution planning**: Enter your monthly investment amount and get a split recommendation
+- **Asset selection per contribution**: Pick exactly which assets a given month's contribution should go to (checkboxes, default: all selected) — deselected assets are skipped entirely, and the rest of the contribution is redistributed among the assets you kept selected
+- **Custom buy price & purchase fees**: Before confirming a month's purchase, override each asset's buy price (defaults to the live quote) and apply a purchase fee % (defaults to a per-asset value set in `constants/assets.js`) — both flow straight into the recorded holdings and that month's ROI
+- **Whole-share purchases for Thndr assets**: BWA, AZG, and MTF are always bought (and held) in whole shares — no fractional Thndr positions
 - **FX spread simulation**: Configurable conversion fee (EGP per USD) applied to new contributions
-- **ROI tracking**: View returns for your initial investment (month 0) and each monthly contribution
+- **ROI tracking**: View returns for your initial investment (month 0) and each monthly contribution, automatically reflecting any purchase fees or custom buy prices applied that month
+- **History grouped by month**: The History tab buckets contributions by calendar month for easier scanning
 - **Export/Import**: Backup and restore your portfolio data as JSON files
 - **Progress tracking**: Visual allocation bars show current vs. target percentages
 - **PWA support**: Install as a standalone app with offline caching
@@ -35,6 +39,8 @@ A personal finance tool for tracking and rebalancing a multi-currency investment
 
 **Target split**: 45% Binance (USD) / 40% Thndr (EGP) / 15% Safe
 
+Each asset also carries a default purchase `feePercent` (0% unless you edit `src/constants/assets.js`), used as the starting fee when finalizing a monthly purchase. BWA, AZG, and MTF are flagged `wholeSharesOnly`, so they're never bought or held as fractions of a share.
+
 ## Getting Started
 
 ### Prerequisites
@@ -54,7 +60,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5175` (or the next available port) in your browser.
+Open `http://localhost:5173` (or the next available port) in your browser.
 
 ### Available Scripts
 
@@ -67,7 +73,114 @@ Open `http://localhost:5175` (or the next available port) in your browser.
 | `npm test`         | Run Vitest tests (watch mode)         |
 | `npm run test:run` | Run tests once (CI mode)              |
 
-## OCR Price Scanner
+## How It Works
+
+### Rebalancing Algorithm
+
+The tool uses a **buy-only** strategy that directs new contributions to the most underweight assets among whichever ones you've selected for that month:
+
+1. Calculate current portfolio value in USD (EGP assets converted via FX rate)
+2. Determine target value for each asset based on target weights
+3. Find the gap between target and current value for each **selected** asset — deselected assets are skipped entirely and never receive part of the contribution
+4. Allocate new contribution proportionally to selected assets with positive gaps (underweight)
+5. If contribution exceeds total gap, distribute leftover proportionally by target weight, again only among selected assets
+
+This ensures you're always buying what's underweight (among the assets you chose) without ever needing to sell.
+
+### Asset Selection
+
+Before calculating a month's split, a row of checkboxes (one per asset, default: all checked) lets you opt specific assets out of that month's contribution — useful if, say, you only want to top up EGP assets this month and leave Binance alone. Unchecking an asset removes it from both the gap-based and leftover-redistribution math, and it won't show up in the editable allocation tables for that draft.
+
+### Finalizing a Purchase: Buy Price & Fees
+
+After reviewing (and optionally editing) the suggested split, click **"Review & finalize purchase"** to move to a per-asset finalize screen where you can:
+
+- **Override the buy price** — defaults to the asset's current live price, but you can enter the price you actually got filled at
+- **Apply a purchase fee %** — defaults to that asset's `feePercent` in `constants/assets.js` (0% out of the box), letting you account for exchange/brokerage commissions
+
+The screen shows the resulting estimated quantity (after the fee, and floored to a whole share for Thndr assets) before you confirm. Cash (SAFE) shows just the fee % and resulting net deposit, since there's no "price" for cash.
+
+These overrides aren't tracked as separate raw inputs — they're folded directly into the month's recorded `prices` (now the price actually paid) and `allocation` (now the net, post-fee amount that became holdings). See **ROI Calculation** below for how that affects returns.
+
+### Whole-Share Constraint (Thndr Assets)
+
+BWA, AZG, and MTF are flagged `wholeSharesOnly` in `ASSET_META`. This means:
+
+- The quantity actually purchased each month is floored to a whole number
+- Manual "Qty held" edits for these assets (in onboarding and the Holdings tab) only accept whole numbers
+- The estimated-quantity preview while building a draft is also shown as a whole number
+
+### FX Spread (Conversion Fee)
+
+When contributing new money, you can configure an FX spread that simulates real-world currency conversion costs:
+
+- **Default**: 1.25 EGP per USD (typical bank/exchange markup)
+- **Applied to**: USD conversions for new contributions only (Binance purchases)
+- **Not applied to**: Existing holdings valuation or EGP assets (Thndr/Safe)
+
+For example, if the mid-market rate is 50.00 EGP/USD and your spread is 1.25, new USD purchases use an effective rate of 51.25 EGP/USD — meaning you get slightly less USD for your EGP contribution, reflecting real conversion costs.
+
+### Data Flow
+
+```
+Onboarding (Initial Holdings)
+       ↓
+Capture month 0 snapshot → initialInvestmentEGP
+       ↓
+User Input (monthly EGP) + asset selection (checkboxes, default: all)
+       ↓
+computeAllocations() — only selected assets receive gap/leftover allocation
+       ↓
+┌──────────────────────┐
+│  Split Calculation   │
+│  USD → Binance       │
+│  EGP → Thndr/Safe    │
+└──────────────────────┘
+       ↓
+Edit allocations (optional)
+       ↓
+Finalize purchase: per-asset buy price (default: live price)
+                  + fee % (default: ASSET_META.feePercent)
+       ↓
+Confirm → fee deducted, qty floored for Thndr assets → Update holdings
+       ↓
+Log to history: prices = live prices + buy-price overrides
+                allocation = net (post-fee) amounts
+                monthlyEGP = gross EGP contributed
+```
+
+### ROI Calculation
+
+The app tracks ROI for each contribution using a pro-rata allocation method:
+
+1. **Month 0 (Initial Investment)**: When you complete onboarding, your current holdings value is captured as the baseline investment
+2. **Each monthly contribution**: A snapshot is stored of the portfolio after that month's contribution, recorded at the price actually paid (live price, or your override) and as the net, post-fee amount that was actually purchased
+3. **Current value attribution**: Each contribution's share of the current portfolio is estimated based on its proportion of total invested at that time
+4. **ROI calculation**: `(current value - invested) / invested * 100`, where "invested" is the _gross_ EGP you contributed that month
+
+Because "invested" stays gross while what you actually hold reflects the net, fee-adjusted purchase, a purchase fee or a worse-than-market buy price automatically lowers that month's computed ROI — there's no separate fee-tracking step, the math falls out of the numbers already being stored.
+
+### Export/Import Data
+
+**Export**: Click "Export data" in the Holdings tab to download a JSON backup file. The file includes:
+
+- All holdings (quantities and cash values)
+- Current prices
+- FX rate and spread settings
+- Contribution history with snapshots — including the effect of any buy-price overrides and fees, already merged into `prices`/`allocation`
+- Initial investment data
+
+Files are named `portfolio-rebalancer-YYYY-MM-DD.json`.
+
+**Import**: Click "Import data" and select a previously exported JSON file. The app validates the file format before loading. Import replaces all current data with the imported data.
+
+Use export to:
+
+- Backup your portfolio before major changes
+- Transfer data between devices
+- Keep versioned snapshots of your progress
+
+### OCR Price Scanner
 
 Upload screenshots of your trading/markets app to automatically extract EGP stock prices (BWA, AZG, MTF):
 
@@ -89,83 +202,6 @@ Upload screenshots of your trading/markets app to automatically extract EGP stoc
 - Ensure ticker symbols and prices are clearly visible
 - Avoid screenshots with excessive UI clutter
 
-## How It Works
-
-### Rebalancing Algorithm
-
-The tool uses a **buy-only** strategy that directs new contributions to the most underweight assets:
-
-1. Calculate current portfolio value in USD (EGP assets converted via FX rate)
-2. Determine target value for each asset based on target weights
-3. Find the gap between target and current value for each asset
-4. Allocate new contribution proportionally to assets with positive gaps (underweight)
-5. If contribution exceeds total gap, distribute leftover proportionally by target weight
-
-This ensures you're always buying what's underweight without ever needing to sell.
-
-### FX Spread (Conversion Fee)
-
-When contributing new money, you can configure an FX spread that simulates real-world currency conversion costs:
-
-- **Default**: 1 EGP per USD (typical bank/exchange markup)
-- **Applied to**: USD conversions for new contributions only (Binance purchases)
-- **Not applied to**: Existing holdings valuation or EGP assets (Thndr/Safe)
-
-For example, if the mid-market rate is 50.00 EGP/USD and your spread is 1.00, new USD purchases use an effective rate of 51.00 EGP/USD — meaning you get slightly less USD for your EGP contribution, reflecting real conversion costs.
-
-### Data Flow
-
-```
-Onboarding (Initial Holdings)
-       ↓
-Capture month 0 snapshot → initialInvestmentEGP
-       ↓
-User Input (monthly EGP)
-       ↓
-computeAllocations()
-       ↓
-┌──────────────────────┐
-│  Split Calculation   │
-│  USD → Binance       │
-│  EGP → Thndr/Safe    │
-└──────────────────────┘
-       ↓
-Edit allocations (optional)
-       ↓
-Confirm → Update holdings → Log to history (with snapshot)
-```
-
-### ROI Calculation
-
-The app tracks ROI for each contribution using a pro-rata allocation method:
-
-1. **Month 0 (Initial Investment)**: When you complete onboarding, your current holdings value is captured as the baseline investment
-2. **Each monthly contribution**: A snapshot is stored of the portfolio after that month's contribution
-3. **Current value attribution**: Each contribution's share of the current portfolio is estimated based on its proportion of total invested at that time
-4. **ROI calculation**: `(current value - invested) / invested * 100`
-
-This allows you to see how each month's contribution (including your initial investment) has performed over time.
-
-### Export/Import Data
-
-**Export**: Click "Export data" in the Holdings tab to download a JSON backup file. The file includes:
-
-- All holdings (quantities and cash values)
-- Current prices
-- FX rate and spread settings
-- Contribution history with snapshots
-- Initial investment data
-
-Files are named `portfolio-rebalancer-YYYY-MM-DD.json`.
-
-**Import**: Click "Import data" and select a previously exported JSON file. The app validates the file format before loading. Import replaces all current data with the imported data.
-
-Use export to:
-
-- Backup your portfolio before major changes
-- Transfer data between devices
-- Keep versioned snapshots of your progress
-
 ## Project Structure
 
 ```
@@ -179,17 +215,19 @@ src/
 │   ├── NumField.jsx                 # Numeric input component
 │   ├── Pill.jsx                     # Badge component
 │   ├── OverallROISection.jsx        # Overall portfolio ROI display
+│   ├── FinalizePurchase.jsx         # Buy-price & fee override step
 │   ├── StockScannerModal.jsx        # OCR upload/scan modal
 │   └── ReviewScannedPricesModal.jsx # Review and edit scanned prices
 ├── hooks/
 │   └── useRebalancer.js             # State management & persistence
 ├── utils/
-│   ├── allocations.js               # Core rebalancing math
+│   ├── allocations.js               # Core rebalancing math (with asset selection)
 │   ├── formatters.js                # Display formatting utilities
 │   ├── roi.js                       # ROI calculations (month 0 + monthly contributions)
+│   ├── historyGrouping.js           # Groups history entries by calendar month
 │   └── stockScanner.js              # Browser-based OCR using Tesseract.js
 ├── constants/
-│   ├── assets.js                    # Asset definitions & weights
+│   ├── assets.js                    # Asset definitions, weights, fee defaults, whole-share flags
 │   └── config.js                    # App configuration
 ├── styles/
 │   └── colors.js                    # Color mappings
@@ -215,6 +253,8 @@ Test coverage includes:
 - Hook tests for state management and persistence
 - Component tests for UI rendering and interactions
 - OCR tests for ticker/price extraction from text
+
+Asset selection, buy-price/fee overrides, whole-share rounding, and month grouping are implemented but not yet covered by automated tests.
 
 ## API Integration
 

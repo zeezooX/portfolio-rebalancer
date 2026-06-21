@@ -17,7 +17,16 @@ export function emptyPrices() {
   return p;
 }
 
-export function computeAllocations(holdings, prices, egpPerUsd, contributionEGP, fxSpread = 0) {
+export function computeAllocations(
+  holdings,
+  prices,
+  egpPerUsd,
+  contributionEGP,
+  fxSpread = 0,
+  selectedAssets = null
+) {
+  const isSelected = (sym) => (selectedAssets ? selectedAssets[sym] !== false : true);
+
   const effectiveRate = (egpPerUsd || 1) + (fxSpread || 0);
 
   const valuesUSD = {};
@@ -37,9 +46,10 @@ export function computeAllocations(holdings, prices, egpPerUsd, contributionEGP,
     gapsUSD[sym] = targetUSD - valuesUSD[sym];
   });
 
-  const positives = ORDER.map((s) => Math.max(gapsUSD[s], 0));
+  // Unselected assets never receive a gap-based allocation.
+  const positives = ORDER.map((s) => (isSelected(s) ? Math.max(gapsUSD[s], 0) : 0));
   const sumPos = positives.reduce((a, b) => a + b, 0);
-  const weightSum = ORDER.reduce((a, s) => a + ASSET_META[s].weight, 0);
+  const weightSum = ORDER.reduce((a, s) => (isSelected(s) ? a + ASSET_META[s].weight : a), 0);
 
   const allocUSD = {};
   if (sumPos <= globalContribUSD) {
@@ -47,9 +57,14 @@ export function computeAllocations(holdings, prices, egpPerUsd, contributionEGP,
       allocUSD[s] = positives[i];
     });
     const leftover = globalContribUSD - sumPos;
-    ORDER.forEach((s) => {
-      allocUSD[s] += leftover * (ASSET_META[s].weight / weightSum);
-    });
+    // Leftover only gets redistributed among selected assets.
+    if (weightSum > 0) {
+      ORDER.forEach((s) => {
+        if (isSelected(s)) {
+          allocUSD[s] += leftover * (ASSET_META[s].weight / weightSum);
+        }
+      });
+    }
   } else if (sumPos > 0) {
     ORDER.forEach((s, i) => {
       allocUSD[s] = globalContribUSD * (positives[i] / sumPos);

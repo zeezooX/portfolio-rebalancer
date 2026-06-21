@@ -21,7 +21,8 @@ export function AllocationTable({ title, syms, draft, prices, setDraft, currency
         {syms.map((sym) => {
           const meta = ASSET_META[sym];
           const cls = colorClasses(meta.color);
-          const qty = !meta.isCash && prices[sym] > 0 ? n(draft[sym]) / prices[sym] : null;
+          const rawQty = !meta.isCash && prices[sym] > 0 ? n(draft[sym]) / prices[sym] : null;
+          const qty = rawQty !== null && meta.wholeSharesOnly ? Math.floor(rawQty) : rawQty;
           return (
             <div key={sym} className="flex items-center gap-3">
               <span className={`h-2 w-2 rounded-full ${cls.dot} shrink-0`} />
@@ -33,7 +34,7 @@ export function AllocationTable({ title, syms, draft, prices, setDraft, currency
                 className="flex-1"
               />
               <span className="w-20 text-right text-xs text-slate-500">
-                {qty !== null ? `≈ ${fmtQty(qty, 5)}` : ''}
+                {qty !== null ? `≈ ${fmtQty(qty, meta.wholeSharesOnly ? 0 : 5)}` : ''}
               </span>
             </div>
           );

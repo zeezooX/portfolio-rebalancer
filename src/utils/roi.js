@@ -62,25 +62,29 @@ export function calculateROIForMonth(
       history.length > 0 ? history[0]?.holdingsSnapshot : initialHoldingsSnapshot;
     if (!latestHoldings) return null;
 
-    // Calculate what the initial portfolio was worth at inception (in USD at that time)
-    const valueAtContributionUSD = calculateCurrentValue(
-      initialHoldingsSnapshot,
-      currentPrices,
-      currentEgpPerUsd
-    );
-
-    // Calculate what that same portfolio is worth now
-    const currentValueUSD = calculateCurrentValue(latestHoldings, currentPrices, currentEgpPerUsd);
-
     // For initial investment, use ratio of initial to total invested
     const totalInvestedEGP =
       initialInvestmentEGP + history.reduce((sum, m) => sum + n(m.monthlyEGP), 0);
-    const contributionRatio = investedThisMonth / totalInvestedEGP;
 
-    // Estimate current value attributable to this initial investment
-    const estimatedCurrentValueUSD = currentValueUSD * contributionRatio;
-    const estimatedCurrentValueEGP = estimatedCurrentValueUSD * currentEgpPerUsd;
+    // Estimate current value attributable to initial investment
+    const estimatedCurrentValueEGP = Object.keys(initialHoldingsSnapshot).reduce((sum, sym) => {
+      const meta = ASSET_META[sym];
+      const qty = initialHoldingsSnapshot[sym].qty;
+      const value = initialHoldingsSnapshot[sym].value;
+      if (!qty && !value) return sum;
 
+      const nativeValue = meta.isCash ? n(value) : qty * n(currentPrices[sym]);
+      const valueInEGP = meta.currency === 'USD' ? nativeValue * currentEgpPerUsd : nativeValue;
+      return sum + valueInEGP;
+    }, 0);
+
+    // Calculate current value in USD
+    const currentValueUSD = estimatedCurrentValueEGP / currentEgpPerUsd;
+
+    // Calculate what the portfolio was worth at the time of contribution (in USD at that time)
+    const valueAtContributionUSD = investedThisMonth / currentEgpPerUsd;
+
+    // Calculate gain/loss and ROI percentage
     const gainLossEGP = estimatedCurrentValueEGP - investedThisMonth;
     const roiPercent = totalInvestedEGP > 0 ? (gainLossEGP / investedThisMonth) * 100 : 0;
 
@@ -109,29 +113,32 @@ export function calculateROIForMonth(
   const holdingsAfterContribution = month.holdingsSnapshot;
   if (!holdingsAfterContribution) return null;
 
-  // Calculate what the portfolio was worth right after this contribution (in USD at that time)
-  const valueAtContributionUSD = calculateCurrentValue(
-    holdingsAfterContribution,
-    month.prices,
-    month.egpPerUsd
-  );
-
-  // Calculate what that same portfolio is worth now
-  const currentValueUSD = calculateCurrentValue(latestHoldings, currentPrices, currentEgpPerUsd);
-
-  // Simple ROI: (current - invested) / invested * 100
-  // We need to track what portion of current portfolio belongs to this month
-  // Approximation: use the ratio of this contribution to total at that time
-
+  // Calculate total invested amount up to and including this month
   const totalInvestedEGP =
     initialInvestmentEGP +
     history.slice(0, monthIndex + 1).reduce((sum, m) => sum + n(m.monthlyEGP), 0);
-  const contributionRatio = investedThisMonth / totalInvestedEGP;
 
   // Estimate current value attributable to this month's contribution
-  const estimatedCurrentValueUSD = currentValueUSD * contributionRatio;
-  const estimatedCurrentValueEGP = estimatedCurrentValueUSD * currentEgpPerUsd;
+  const estimatedCurrentValueEGP = Object.keys(month.allocation).reduce((sum, sym) => {
+    const meta = ASSET_META[sym];
+    const holding = month.allocation[sym];
+    const oldPrice = month.prices[sym];
+    const qty = n(holding) / n(oldPrice);
+    if (!qty) return sum;
 
+    const nativeValue = meta.isCash ? n(holding) : qty * n(currentPrices[sym]);
+    const valueInEGP = meta.currency === 'USD' ? nativeValue * currentEgpPerUsd : nativeValue;
+    return sum + valueInEGP;
+  }, 0);
+
+  // Calculate current value in USD
+  const currentValueUSD = estimatedCurrentValueEGP / currentEgpPerUsd;
+
+  // Calculate what the portfolio was worth at the time of contribution (in USD at that time)
+  const oldEgpPerUsd = month.egpPerUsd || currentEgpPerUsd;
+  const valueAtContributionUSD = investedThisMonth / oldEgpPerUsd;
+
+  // Calculate gain/loss and ROI percentage
   const gainLossEGP = estimatedCurrentValueEGP - investedThisMonth;
   const roiPercent = totalInvestedEGP > 0 ? (gainLossEGP / investedThisMonth) * 100 : 0;
 

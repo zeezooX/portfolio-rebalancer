@@ -1,6 +1,6 @@
-import { RefreshCw, Upload, Wallet } from 'lucide-react';
+import { HardDriveUpload, RefreshCw, Upload, Wallet } from 'lucide-react';
 
-import { EGP_POOL, USD_POOL } from '../constants/assets';
+import { ASSET_META, EGP_POOL, USD_POOL } from '../constants/assets';
 import { NumField } from './NumField';
 
 export function Onboarding({
@@ -17,6 +17,8 @@ export function Onboarding({
   onRefresh,
   onDone,
   onScanPrices,
+  importData,
+  setImportStatus,
 }) {
   return (
     <div
@@ -40,7 +42,7 @@ export function Onboarding({
             className="flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-200 transition-colors hover:border-amber-400/50 hover:text-amber-400"
           >
             <RefreshCw size={13} className={priceStatus === 'loading' ? 'animate-spin' : ''} />{' '}
-            Fetch live crypto prices
+            Fetch live prices
           </button>
           <button
             onClick={onScanPrices}
@@ -49,6 +51,31 @@ export function Onboarding({
             <Upload size={13} />
             Scan prices
           </button>
+          <label className="ml-auto flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-200 transition-colors hover:border-cyan-400/50 hover:text-cyan-400">
+            <HardDriveUpload size={12} /> Import data
+            <input
+              type="file"
+              accept=".json,application/json"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                try {
+                  await importData(file);
+                  setImportStatus({
+                    type: 'success',
+                    message: 'Data imported successfully!',
+                  });
+                } catch (err) {
+                  setImportStatus({
+                    type: 'error',
+                    message: err.message || 'Import failed',
+                  });
+                }
+                e.target.value = '';
+              }}
+              className="hidden"
+            />
+          </label>
         </div>
 
         <div className="space-y-5">
@@ -97,11 +124,11 @@ export function Onboarding({
                 <div key={sym} className="grid grid-cols-3 items-end gap-2">
                   <span className="text-sm font-medium">{sym}</span>
                   <label className="text-xs text-slate-500">
-                    Qty
+                    Qty {ASSET_META[sym].wholeSharesOnly ? '(whole)' : ''}
                     <NumField
                       value={holdings[sym].qty}
                       onChange={(v) => setQty(sym, v)}
-                      decimals={4}
+                      decimals={ASSET_META[sym].wholeSharesOnly ? 0 : 4}
                     />
                   </label>
                   <label className="text-xs text-slate-500">

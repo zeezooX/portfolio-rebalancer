@@ -8,6 +8,7 @@ export const ASSET_META = {
     color: 'amber',
     live: false,
     liveWithKey: true,
+    feePercent: 0.01,
   },
   XAUT: {
     name: 'Tether Gold',
@@ -16,6 +17,7 @@ export const ASSET_META = {
     color: 'yellow',
     live: true,
     geckoId: 'tether-gold',
+    feePercent: 0.01,
   },
   BTC: {
     name: 'Bitcoin',
@@ -24,6 +26,7 @@ export const ASSET_META = {
     color: 'orange',
     live: true,
     geckoId: 'bitcoin',
+    feePercent: 0.01,
   },
   ETH: {
     name: 'Ethereum',
@@ -32,6 +35,7 @@ export const ASSET_META = {
     color: 'violet',
     live: true,
     geckoId: 'ethereum',
+    feePercent: 0.01,
   },
   BWA: {
     name: 'BWA (Thndr)',
@@ -39,6 +43,8 @@ export const ASSET_META = {
     weight: 0.15,
     color: 'emerald',
     live: false,
+    wholeSharesOnly: true,
+    feePercent: 0,
   },
   AZG: {
     name: 'AZG (Thndr)',
@@ -46,6 +52,8 @@ export const ASSET_META = {
     weight: 0.1,
     color: 'teal',
     live: false,
+    wholeSharesOnly: true,
+    feePercent: 0,
   },
   MTF: {
     name: 'MTF (Thndr)',
@@ -53,6 +61,8 @@ export const ASSET_META = {
     weight: 0.15,
     color: 'green',
     live: false,
+    wholeSharesOnly: true,
+    feePercent: 0,
   },
   SAFE: {
     name: 'Real Estate (SAFE)',
@@ -61,6 +71,7 @@ export const ASSET_META = {
     color: 'slate',
     live: false,
     isCash: true,
+    feePercent: 0,
   },
 };
 

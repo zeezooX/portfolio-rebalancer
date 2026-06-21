@@ -61,11 +61,11 @@ export function PoolCard({
                 ) : (
                   <>
                     <label className="flex-1 text-xs text-slate-500">
-                      Qty held
+                      Qty held {meta.wholeSharesOnly ? '(whole shares)' : ''}
                       <NumField
                         value={holdings[sym].qty}
                         onChange={(v) => setQty(sym, v)}
-                        decimals={6}
+                        decimals={meta.wholeSharesOnly ? 0 : 6}
                       />
                     </label>
                     <label className="flex-1 text-xs text-slate-500">

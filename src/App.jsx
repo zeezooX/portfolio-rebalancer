@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 
 import { AllocationTable } from './components/AllocationTable';
+import { FinalizePurchase } from './components/FinalizePurchase';
 import { NumField } from './components/NumField';
 import { Onboarding } from './components/Onboarding';
 import { OverallROISection } from './components/OverallROISection';
@@ -24,6 +25,7 @@ import { ASSET_META, EGP_POOL, ORDER, USD_POOL } from './constants/assets';
 import { useRebalancer } from './hooks/useRebalancer';
 import { computeAllocations } from './utils/allocations';
 import { fmtMoney, fmtPct, n } from './utils/formatters';
+import { groupHistoryByMonth } from './utils/historyGrouping';
 import { calculateROIForMonth } from './utils/roi';
 
 export default function App() {
@@ -73,6 +75,19 @@ export default function App() {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [scannedPrices, setScannedPrices] = useState([]);
   const [reviewStep, setReviewStep] = useState(null);
+
+  // Which assets this month's contribution may be allocated to.
+  // A symbol is treated as selected unless explicitly set to `false`.
+  const [selectedAssets, setSelectedAssets] = useState({});
+  const isAssetSelected = useCallback((sym) => selectedAssets[sym] !== false, [selectedAssets]);
+  const toggleAsset = useCallback((sym) => {
+    setSelectedAssets((sel) => ({ ...sel, [sym]: sel[sym] === false ? true : false }));
+  }, []);
+
+  // Finalize-purchase step: custom buy prices + fees, applied on confirm.
+  const [finalizing, setFinalizing] = useState(false);
+  const [buyPrices, setBuyPrices] = useState({});
+  const [assetFees, setAssetFees] = useState({});
 
   const isLive = useCallback(
     (sym) => {
@@ -151,7 +166,14 @@ export default function App() {
   ]);
 
   function buildDraft() {
-    const result = computeAllocations(holdings, prices, egpPerUsd, monthlyEGP, fxSpread);
+    const result = computeAllocations(
+      holdings,
+      prices,
+      egpPerUsd,
+      monthlyEGP,
+      fxSpread,
+      selectedAssets
+    );
     const d = {};
     ORDER.forEach((sym) => {
       d[sym] = Math.round((result.perAsset[sym].nativeAlloc || 0) * 100) / 100;
@@ -162,6 +184,23 @@ export default function App() {
       toBinanceEGP: result.toBinanceEGP,
       toThndrSafeEGP: result.toThndrSafeEGP,
     });
+    setFinalizing(false);
+  }
+
+  function startFinalizing() {
+    const initBuyPrices = {};
+    const initFees = {};
+    ORDER.forEach((sym) => {
+      if (n(draft[sym]) > 0.005) {
+        initBuyPrices[sym] = Number.isFinite(prices[sym]) ? prices[sym] : 0;
+        initFees[sym] = Number.isFinite(assetFees[sym])
+          ? assetFees[sym]
+          : (ASSET_META[sym].feePercent ?? 0);
+      }
+    });
+    setBuyPrices(initBuyPrices);
+    setAssetFees((prev) => ({ ...prev, ...initFees }));
+    setFinalizing(true);
   }
 
   function handleApplyMonth() {
@@ -169,7 +208,11 @@ export default function App() {
     const sumEGP =
       USD_POOL.reduce((a, s) => a + n(draft[s]), 0) * (egpPerUsd + fxSpread) +
       EGP_POOL.reduce((a, s) => a + n(draft[s]), 0);
-    applyMonth(sumEGP, draft, holdings, prices, egpPerUsd);
+    applyMonth(sumEGP, draft, holdings, prices, egpPerUsd, {
+      buyPrices,
+      feePercents: assetFees,
+    });
+    setFinalizing(false);
     setTab('holdings');
   }
 
@@ -204,6 +247,8 @@ export default function App() {
             setScannerOpen(true);
           }}
           onDone={captureInitialInvestment}
+          importData={importData}
+          setImportStatus={setImportStatus}
         />
 
         {/* Stock Scanner Modal */}
@@ -484,13 +529,36 @@ export default function App() {
             <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4">
               <p className="text-xs text-slate-500">
                 Enter what you're adding this month in EGP. The tool works out how much to convert
-                to USD for Binance and how much to keep in EGP for Thndr/Safe, based on whichever
-                assets are furthest below target.
+                to USD for Binance and how much to keep in EGP for Thndr/Safe, based on whichever of
+                your selected assets are furthest below target.
               </p>
               <label className="block">
                 <span className="text-xs text-slate-500">Monthly contribution (EGP)</span>
                 <NumField value={monthlyEGP} onChange={setMonthlyEGP} decimals={2} suffix="EGP" />
               </label>
+
+              <div>
+                <span className="mb-2 block text-xs text-slate-500">
+                  Allocate this contribution to:
+                </span>
+                <div className="grid grid-cols-4 gap-2">
+                  {ORDER.map((sym) => (
+                    <label
+                      key={sym}
+                      className="flex items-center gap-1.5 rounded-md border border-slate-800 bg-slate-800/50 px-2 py-1.5 text-xs text-slate-300"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isAssetSelected(sym)}
+                        onChange={() => toggleAsset(sym)}
+                        className="h-3.5 w-3.5 rounded border-slate-600 bg-slate-900 text-amber-500 focus:ring-1 focus:ring-amber-400"
+                      />
+                      {sym}
+                    </label>
+                  ))}
+                </div>
+              </div>
+
               <button
                 onClick={buildDraft}
                 className="w-full rounded-lg bg-amber-500 py-2 text-sm font-medium text-slate-950"
@@ -518,30 +586,45 @@ export default function App() {
                     </span>
                   </div>
                 </div>
-                <AllocationTable
-                  title="Binance · USD"
-                  syms={USD_POOL}
-                  draft={draft}
-                  prices={prices}
-                  setDraft={setDraft}
-                  currencySymbol="$"
-                  budget={splitSummary.toBinanceUSD}
-                />
-                <AllocationTable
-                  title="Thndr + Safe · EGP"
-                  syms={EGP_POOL}
-                  draft={draft}
-                  prices={prices}
-                  setDraft={setDraft}
-                  currencySymbol="E£"
-                  budget={splitSummary.toThndrSafeEGP}
-                />
-                <button
-                  onClick={handleApplyMonth}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-500 py-2.5 text-sm font-medium text-slate-950"
-                >
-                  <Check size={16} /> Confirm & add to holdings
-                </button>
+
+                {!finalizing ? (
+                  <>
+                    <AllocationTable
+                      title="Binance · USD"
+                      syms={USD_POOL.filter(isAssetSelected)}
+                      draft={draft}
+                      prices={prices}
+                      setDraft={setDraft}
+                      currencySymbol="$"
+                      budget={splitSummary.toBinanceUSD}
+                    />
+                    <AllocationTable
+                      title="Thndr + Safe · EGP"
+                      syms={EGP_POOL.filter(isAssetSelected)}
+                      draft={draft}
+                      prices={prices}
+                      setDraft={setDraft}
+                      currencySymbol="E£"
+                      budget={splitSummary.toThndrSafeEGP}
+                    />
+                    <button
+                      onClick={startFinalizing}
+                      className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-500 py-2.5 text-sm font-medium text-slate-950"
+                    >
+                      <Check size={16} /> Review & finalize purchase
+                    </button>
+                  </>
+                ) : (
+                  <FinalizePurchase
+                    draft={draft}
+                    buyPrices={buyPrices}
+                    setBuyPrices={setBuyPrices}
+                    assetFees={assetFees}
+                    setAssetFees={setAssetFees}
+                    onCancel={() => setFinalizing(false)}
+                    onConfirm={handleApplyMonth}
+                  />
+                )}
               </>
             )}
           </div>
@@ -665,93 +748,109 @@ export default function App() {
                   </div>
                 )}
 
-                {/* Monthly contributions */}
-                {history.map((m, idx) => {
-                  const open = expandedMonth === idx;
-                  const d = new Date(m.date);
-                  const roiData = calculateROIForMonth(
-                    history,
-                    idx,
-                    prices,
-                    egpPerUsd,
-                    initialHoldingsSnapshot,
-                    initialInvestmentEGP
-                  );
-
-                  return (
-                    <div
-                      key={idx}
-                      className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900/60"
-                    >
-                      <button
-                        onClick={() => setExpandedMonth(open ? null : idx)}
-                        className="flex w-full items-center justify-between px-4 py-3 text-sm"
-                      >
-                        <span className="flex items-center gap-2 text-slate-300">
-                          <Clock size={14} className="text-slate-500" />{' '}
-                          {d.toLocaleDateString(undefined, {
-                            year: 'numeric',
-                            month: 'long',
-                            day: 'numeric',
-                          })}
-                        </span>
-                        <div className="flex items-center gap-3">
-                          {roiData && (
-                            <span
-                              className={`text-xs font-medium ${roiData.gainLossEGP >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}
-                            >
-                              {roiData.gainLossEGP >= 0 ? '+' : ''}
-                              {fmtPct(roiData.roiPercent / 100)}
-                            </span>
-                          )}
-                          {open ? (
-                            <ChevronUp size={16} className="text-slate-500" />
-                          ) : (
-                            <ChevronDown size={16} className="text-slate-500" />
-                          )}
-                        </div>
-                      </button>
-                      {open && (
-                        <div className="space-y-3 px-4 pb-4">
-                          <div className="grid grid-cols-2 gap-3">
-                            <div className="text-xs">
-                              <span className="text-slate-500">Invested</span>
-                              <div className="mono mt-0.5 text-slate-200">
-                                E£{fmtMoney(roiData?.investedEGP || 0)}
-                              </div>
-                            </div>
-                            <div className="text-xs">
-                              <span className="text-slate-500">Current Value</span>
-                              <div className="mono mt-0.5 text-slate-200">
-                                E£{fmtMoney(roiData?.currentValueEGP || 0)}
-                              </div>
-                            </div>
-                          </div>
-                          <div className="border-t border-slate-800 pt-3">
-                            <div className="mb-1 text-xs text-slate-500">
-                              E£{fmtMoney(m.monthlyEGP)} added · $
-                              {fmtMoney(USD_POOL.reduce((a, s) => a + n(m.allocation[s]), 0))} to
-                              Binance · E£
-                              {fmtMoney(EGP_POOL.reduce((a, s) => a + n(m.allocation[s]), 0))} to
-                              Thndr/Safe
-                            </div>
-                            {ORDER.map((sym) =>
-                              n(m.allocation[sym]) > 0.005 ? (
-                                <div key={sym} className="flex justify-between text-xs">
-                                  <span className="text-slate-400">{sym}</span>
-                                  <span className="mono text-slate-300">
-                                    {ASSET_META[sym].currency === 'USD' ? '$' : 'E£'}
-                                    {fmtMoney(m.allocation[sym])}
-                                  </span>
-                                </div>
-                              ) : null
-                            )}
-                          </div>
-                        </div>
-                      )}
+                {/* Monthly contributions, grouped by month */}
+                {groupHistoryByMonth(history).map((group) => (
+                  <div key={group.key} className="space-y-2">
+                    <div className="flex items-baseline justify-between px-1 pt-2">
+                      <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                        {group.label}
+                      </h3>
+                      <span className="mono text-xs text-slate-600">
+                        E£{fmtMoney(group.entries.reduce((a, m) => a + n(m.monthlyEGP), 0))}
+                      </span>
                     </div>
-                  );
-                })}
+
+                    {group.entries.map((m) => {
+                      const idx = m.idx;
+                      const open = expandedMonth === idx;
+                      const d = new Date(m.date);
+                      const roiData = calculateROIForMonth(
+                        history,
+                        idx,
+                        prices,
+                        egpPerUsd,
+                        initialHoldingsSnapshot,
+                        initialInvestmentEGP
+                      );
+
+                      return (
+                        <div
+                          key={idx}
+                          className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900/60"
+                        >
+                          <button
+                            onClick={() => setExpandedMonth(open ? null : idx)}
+                            className="flex w-full items-center justify-between px-4 py-3 text-sm"
+                          >
+                            <span className="flex items-center gap-2 text-slate-300">
+                              <Clock size={14} className="text-slate-500" />{' '}
+                              {d.toLocaleDateString(undefined, {
+                                year: 'numeric',
+                                month: 'long',
+                                day: 'numeric',
+                              })}
+                            </span>
+                            <div className="flex items-center gap-3">
+                              {roiData && (
+                                <span
+                                  className={`text-xs font-medium ${roiData.gainLossEGP >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}
+                                >
+                                  {roiData.gainLossEGP >= 0 ? '+' : ''}
+                                  {fmtPct(roiData.roiPercent / 100)}
+                                </span>
+                              )}
+                              {open ? (
+                                <ChevronUp size={16} className="text-slate-500" />
+                              ) : (
+                                <ChevronDown size={16} className="text-slate-500" />
+                              )}
+                            </div>
+                          </button>
+                          {open && (
+                            <div className="space-y-3 px-4 pb-4">
+                              <div className="grid grid-cols-2 gap-3">
+                                <div className="text-xs">
+                                  <span className="text-slate-500">Invested</span>
+                                  <div className="mono mt-0.5 text-slate-200">
+                                    E£{fmtMoney(roiData?.investedEGP || 0)}
+                                  </div>
+                                </div>
+                                <div className="text-xs">
+                                  <span className="text-slate-500">Current Value</span>
+                                  <div className="mono mt-0.5 text-slate-200">
+                                    E£{fmtMoney(roiData?.currentValueEGP || 0)}
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="border-t border-slate-800 pt-3">
+                                <div className="mb-1 text-xs text-slate-500">
+                                  E£{fmtMoney(m.monthlyEGP)} added · $
+                                  {fmtMoney(USD_POOL.reduce((a, s) => a + n(m.allocation[s]), 0))}{' '}
+                                  to Binance · E£
+                                  {fmtMoney(
+                                    EGP_POOL.reduce((a, s) => a + n(m.allocation[s]), 0)
+                                  )}{' '}
+                                  to Thndr/Safe
+                                </div>
+                                {ORDER.map((sym) =>
+                                  n(m.allocation[sym]) > 0.005 ? (
+                                    <div key={sym} className="flex justify-between text-xs">
+                                      <span className="text-slate-400">{sym}</span>
+                                      <span className="mono text-slate-300">
+                                        {ASSET_META[sym].currency === 'USD' ? '$' : 'E£'}
+                                        {fmtMoney(m.allocation[sym])}
+                                      </span>
+                                    </div>
+                                  ) : null
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
               </>
             )}
           </div>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { ASSET_META } from '../constants/assets';
 import { DEFAULT_FX_RATE, STORAGE_KEY } from '../constants/config';
 import { emptyHoldings, emptyPrices } from '../utils/allocations';
 
@@ -11,8 +12,8 @@ export function useRebalancer() {
   const [egpPerUsd, setEgpPerUsd] = useState(DEFAULT_FX_RATE);
   const [fxSpread, setFxSpread] = useState(
     localStorage.getItem(STORAGE_KEY)
-      ? (JSON.parse(localStorage.getItem(STORAGE_KEY)).fxSpread ?? 1)
-      : 1
+      ? (JSON.parse(localStorage.getItem(STORAGE_KEY)).fxSpread ?? 1.25)
+      : 1.25
   );
   const [finnhubKey, setFinnhubKey] = useState(
     localStorage.getItem(STORAGE_KEY)
@@ -156,32 +157,48 @@ export function useRebalancer() {
     setPrices((p) => ({ ...p, [sym]: price }));
   }, []);
 
-  const applyMonth = useCallback((monthlyEGP, draft, holdings, prices, egpPerUsd) => {
+  const applyMonth = useCallback((monthlyEGP, draft, holdings, prices, egpPerUsd, options = {}) => {
     if (!draft) return;
+    const { buyPrices = {}, feePercents = {} } = options;
     const nextHoldings = { ...holdings };
+    const netAllocation = {};
+
     Object.keys(draft).forEach((sym) => {
       const amount = Number.isFinite(draft[sym]) ? draft[sym] : 0;
-      const isCash = sym === 'SAFE';
-      if (isCash) {
+      const meta = ASSET_META[sym];
+      const feePct = Number.isFinite(feePercents[sym]) ? feePercents[sym] : (meta?.feePercent ?? 0);
+      const netAmount = amount * (1 - feePct / 100);
+      netAllocation[sym] = netAmount;
+
+      if (meta?.isCash) {
         nextHoldings[sym] = {
-          value: Number.isFinite(holdings[sym].value) ? holdings[sym].value + amount : amount,
+          value: Number.isFinite(holdings[sym].value) ? holdings[sym].value + netAmount : netAmount,
         };
       } else {
-        const price = Number.isFinite(prices[sym]) ? prices[sym] : 0;
-        const qtyBought = price > 0 ? amount / price : 0;
+        const purchasePrice = Number.isFinite(buyPrices[sym])
+          ? buyPrices[sym]
+          : Number.isFinite(prices[sym])
+            ? prices[sym]
+            : 0;
+        let qtyBought = purchasePrice > 0 ? netAmount / purchasePrice : 0;
+        // Thndr (EGP) assets can't be bought in fractional shares.
+        if (meta?.wholeSharesOnly) {
+          qtyBought = Math.floor(qtyBought);
+        }
         nextHoldings[sym] = {
           qty: Number.isFinite(holdings[sym].qty) ? holdings[sym].qty + qtyBought : qtyBought,
         };
       }
     });
+
     setHoldings(nextHoldings);
     setHistory((h) => [
       {
         date: new Date().toISOString(),
         monthlyEGP,
         egpPerUsd,
-        prices: { ...prices },
-        allocation: { ...draft },
+        prices: { ...prices, ...buyPrices },
+        allocation: netAllocation,
         holdingsSnapshot: { ...nextHoldings },
       },
       ...h,
