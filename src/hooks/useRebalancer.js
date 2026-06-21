@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { ASSET_META } from '../constants/assets';
+import { ASSET_META, USD_POOL } from '../constants/assets';
 import { DEFAULT_FX_RATE, STORAGE_KEY } from '../constants/config';
 import { emptyHoldings, emptyPrices } from '../utils/allocations';
 
@@ -30,40 +30,78 @@ export function useRebalancer() {
   const [draft, setDraft] = useState(null);
   const [splitSummary, setSplitSummary] = useState(null);
   const [expandedMonth, setExpandedMonth] = useState(null);
+  const [liveAssets, setLiveAssets] = useState(new Set());
 
   const saveTimer = useRef(null);
 
   const refreshLivePrices = useCallback(async () => {
     setPriceStatus('loading');
+    const newLiveAssets = new Set();
+    const coinGeckoIds = {};
+    const coinGeckoNoOfPlatforms = {};
+    try {
+      const res = await fetch(`https://api.coingecko.com/api/v3/coins/list?include_platform=true`);
+      const data = await res.json();
+      data.forEach((coin) => {
+        if (USD_POOL.includes(coin.symbol.toUpperCase())) {
+          if (
+            coinGeckoNoOfPlatforms[coin.symbol.toUpperCase()] === undefined ||
+            Object.keys(coin.platforms).length < coinGeckoNoOfPlatforms[coin.symbol.toUpperCase()]
+          ) {
+            coinGeckoIds[coin.symbol.toUpperCase()] = coin.id;
+            coinGeckoNoOfPlatforms[coin.symbol.toUpperCase()] = Object.keys(coin.platforms).length;
+          }
+        }
+      });
+    } catch (e) {
+      console.error('Failed to fetch CoinGecko ID map:', e);
+    }
+
     try {
       const res = await fetch(
-        'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,tether-gold&vs_currencies=usd'
+        `https://api.coingecko.com/api/v3/simple/price?ids=${Object.values(coinGeckoIds).join(',')}&vs_currencies=usd`
       );
       const data = await res.json();
+      const newPrices = {};
+      Object.entries(coinGeckoIds).forEach(([sym, id]) => {
+        if (data[id]?.usd) {
+          newPrices[sym] = data[id].usd;
+        }
+      });
       setPrices((p) => ({
         ...p,
-        BTC: data?.bitcoin?.usd ?? p.BTC,
-        ETH: data?.ethereum?.usd ?? p.ETH,
-        XAUT: data?.['tether-gold']?.usd ?? p.XAUT,
+        ...newPrices,
       }));
       setPriceStatus('live');
       setLastFetched(new Date());
+      Object.keys(coinGeckoIds).forEach((sym) => {
+        if (data[coinGeckoIds[sym]]?.usd) newLiveAssets.add(sym);
+        else newLiveAssets.delete(sym);
+      });
     } catch (e) {
       setPriceStatus('error');
       console.error('Failed to fetch live prices:', e);
     }
 
     if (finnhubKey) {
-      try {
-        const r2 = await fetch(`https://finnhub.io/api/v1/quote?symbol=HLAL&token=${finnhubKey}`);
-        const d2 = await r2.json();
-        if (d2 && d2.c) {
-          setPrices((p) => ({ ...p, HLAL: d2.c }));
+      const remainingAssets = USD_POOL.filter((sym) => !newLiveAssets.has(sym));
+
+      for (const sym of remainingAssets) {
+        try {
+          const r2 = await fetch(
+            `https://finnhub.io/api/v1/quote?symbol=${sym}&token=${finnhubKey}`
+          );
+          const d2 = await r2.json();
+          if (d2?.c) {
+            setPrices((p) => ({ ...p, [sym]: d2.c }));
+            newLiveAssets.add(sym);
+          }
+        } catch (e) {
+          console.error(`Failed to fetch ${sym} price:`, e);
         }
-      } catch (e) {
-        console.error('Failed to fetch HLAL price:', e);
       }
     }
+    setLiveAssets(newLiveAssets);
   }, [finnhubKey]);
 
   const refreshFx = useCallback(async () => {
@@ -325,5 +363,7 @@ export function useRebalancer() {
     resetAll,
     exportData,
     importData,
+    liveAssets,
+    setLiveAssets,
   };
 }

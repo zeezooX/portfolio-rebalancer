@@ -66,6 +66,7 @@ export default function App() {
     resetAll,
     exportData,
     importData,
+    liveAssets,
   } = useRebalancer();
 
   const [tab, setTab] = useState('holdings');
@@ -91,10 +92,9 @@ export default function App() {
 
   const isLive = useCallback(
     (sym) => {
-      const meta = ASSET_META[sym];
-      return meta.live || (meta.liveWithKey && !!finnhubKey);
+      return liveAssets.has(sym);
     },
-    [finnhubKey]
+    [liveAssets]
   );
 
   const handleScanResults = useCallback(
@@ -367,15 +367,19 @@ export default function App() {
           <div className="mt-2 flex justify-between text-xs text-slate-400">
             <span>
               Binance {fmtPct(totalUSD ? binanceUSD / totalUSD : 0)}{' '}
-              <span className="text-slate-600">/ 45%</span>
+              <span className="text-slate-600">
+                / {fmtPct(USD_POOL.reduce((a, s) => a + ASSET_META[s].weight, 0))}
+              </span>
             </span>
             <span>
               Thndr {fmtPct(totalUSD ? thndrUSD / totalUSD : 0)}{' '}
-              <span className="text-slate-600">/ 40%</span>
+              <span className="text-slate-600">
+                / {fmtPct(EGP_POOL.reduce((a, s) => a + ASSET_META[s].weight, 0))}
+              </span>
             </span>
             <span>
               Safe {fmtPct(totalUSD ? safeUSD / totalUSD : 0)}{' '}
-              <span className="text-slate-600">/ 15%</span>
+              <span className="text-slate-600">/ {fmtPct(ASSET_META.SAFE.weight)}</span>
             </span>
           </div>
         </div>
@@ -400,7 +404,7 @@ export default function App() {
           <div className="space-y-5">
             <PoolCard
               title="Binance · USD"
-              targetShare={0.45}
+              targetShare={USD_POOL.reduce((a, s) => a + ASSET_META[s].weight, 0)}
               syms={USD_POOL}
               holdings={holdings}
               prices={prices}
@@ -412,7 +416,7 @@ export default function App() {
             />
             <PoolCard
               title="Thndr + Safe · EGP"
-              targetShare={0.55}
+              targetShare={EGP_POOL.reduce((a, s) => a + ASSET_META[s].weight, 0)}
               syms={EGP_POOL}
               holdings={holdings}
               prices={prices}

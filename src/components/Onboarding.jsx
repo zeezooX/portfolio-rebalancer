@@ -1,6 +1,7 @@
 import { HardDriveUpload, RefreshCw, Upload, Wallet } from 'lucide-react';
 
 import { ASSET_META, EGP_POOL, USD_POOL } from '../constants/assets';
+import { fmtPct } from '../utils/formatters';
 import { NumField } from './NumField';
 
 export function Onboarding({
@@ -80,7 +81,10 @@ export function Onboarding({
 
         <div className="space-y-5">
           <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-            <h2 className="mb-3 text-sm font-medium text-slate-300">Binance · USD (45% target)</h2>
+            <h2 className="mb-3 text-sm font-medium text-slate-300">
+              Binance · USD ({fmtPct(USD_POOL.reduce((a, s) => a + ASSET_META[s].weight, 0))}{' '}
+              target)
+            </h2>
             <label className="mb-3 block text-xs text-slate-500">
               Finnhub API key{' '}
               <span className="text-slate-600">
@@ -117,7 +121,8 @@ export function Onboarding({
 
           <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
             <h2 className="mb-3 text-sm font-medium text-slate-300">
-              Thndr + Safe · EGP (55% target)
+              Thndr + Safe · EGP ({fmtPct(EGP_POOL.reduce((a, s) => a + ASSET_META[s].weight, 0))}{' '}
+              target)
             </h2>
             <div className="space-y-3">
               {EGP_POOL.filter((ticker) => ticker !== 'SAFE').map((sym) => (
