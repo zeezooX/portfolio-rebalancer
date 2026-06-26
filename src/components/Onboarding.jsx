@@ -33,8 +33,8 @@ export function Onboarding({
           <h1 className="text-lg font-semibold">Set up your portfolio</h1>
         </div>
         <p className="mb-6 text-sm text-slate-500">
-          Enter what you currently hold. Crypto prices are pulled live — everything else you fill in
-          by hand.
+          Enter what you currently hold. USD asset prices are pulled live — everything else you fill
+          in by hand.
         </p>
 
         <div className="mb-5 flex gap-2">

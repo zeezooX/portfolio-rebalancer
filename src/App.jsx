@@ -111,17 +111,20 @@ export default function App() {
     [prices]
   );
 
-  const handleApplyScannedPrices = useCallback(() => {
-    // Update prices for each scanned ticker
-    scannedPrices.forEach(({ ticker, price }) => {
-      if (ticker && price > 0) {
-        setPrice(ticker, price);
-      }
-    });
-    setScannedPrices([]);
-    setReviewStep(null);
-    setScannerOpen(false);
-  }, [scannedPrices, setPrice]);
+  const handleApplyScannedPrices = useCallback(
+    (finalPrices) => {
+      // Update prices for each scanned ticker
+      finalPrices.forEach(({ ticker, price }) => {
+        if (ticker && price > 0) {
+          setPrice(ticker, price);
+        }
+      });
+      setScannedPrices([]);
+      setReviewStep(null);
+      setScannerOpen(false);
+    },
+    [scannedPrices, setPrice]
+  );
 
   const handleUpdateScannedPrice = useCallback((ticker, newPrice) => {
     setScannedPrices((prev) =>

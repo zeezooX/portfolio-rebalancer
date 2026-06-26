@@ -92,7 +92,7 @@ export function ReviewScannedPricesModal({
       return;
     }
 
-    onApply();
+    onApply(allPrices);
   };
 
   return (
