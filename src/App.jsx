@@ -40,6 +40,7 @@ export default function App() {
     history,
     initialHoldingsSnapshot,
     initialInvestmentEGP,
+    delta,
     priceStatus,
     fxStatus,
     lastFetched,
@@ -647,6 +648,7 @@ export default function App() {
                 egpPerUsd={egpPerUsd}
                 history={history}
                 initialInvestmentEGP={initialInvestmentEGP}
+                delta={delta}
               />
             )}
 

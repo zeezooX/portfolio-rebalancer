@@ -3,9 +3,9 @@ import { TrendingDown, TrendingUp } from 'lucide-react';
 import { fmtMoney, fmtPct, n } from '../utils/formatters';
 import { calculateOverallROI } from '../utils/roi';
 
-export function OverallROISection({ holdings, prices, egpPerUsd, history, initialInvestmentEGP }) {
+export function OverallROISection({ holdings, prices, egpPerUsd, history, initialInvestmentEGP, delta }) {
   const totalInvestedEGP =
-    history.reduce((sum, m) => sum + n(m.monthlyEGP), 0) + n(initialInvestmentEGP || 0);
+    history.reduce((sum, m) => sum + n(m.monthlyEGP), 0) + n(initialInvestmentEGP || 0) + n(delta || 0);
   const roi = calculateOverallROI(holdings, prices, egpPerUsd, totalInvestedEGP);
 
   const isPositive = roi.gainLossEGP >= 0;

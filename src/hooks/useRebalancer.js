@@ -31,8 +31,24 @@ export function useRebalancer() {
   const [splitSummary, setSplitSummary] = useState(null);
   const [expandedMonth, setExpandedMonth] = useState(null);
   const [liveAssets, setLiveAssets] = useState(new Set());
+  const [delta, setDelta] = useState(0);
 
   const saveTimer = useRef(null);
+  const pricesRef = useRef(prices);
+  const egpPerUsdRef = useRef(egpPerUsd);
+  const onboardedRef = useRef(onboarded);
+
+  useEffect(() => {
+    pricesRef.current = prices;
+  }, [prices]);
+
+  useEffect(() => {
+    egpPerUsdRef.current = egpPerUsd;
+  }, [egpPerUsd]);
+
+  useEffect(() => {
+    onboardedRef.current = onboarded;
+  }, [onboarded]);
 
   const refreshLivePrices = useCallback(async () => {
     setPriceStatus('loading');
@@ -134,6 +150,7 @@ export function useRebalancer() {
           setHistory(saved.history || []);
           setInitialHoldingsSnapshot(saved.initialHoldingsSnapshot || null);
           setInitialInvestmentEGP(saved.initialInvestmentEGP || 0);
+          setDelta(saved.delta ?? 0);
           setOnboarded(!!saved.onboarded);
         }
       } catch (e) {
@@ -168,6 +185,7 @@ export function useRebalancer() {
       onboarded,
       initialHoldingsSnapshot,
       initialInvestmentEGP,
+      delta,
     });
   }, [
     holdings,
@@ -179,16 +197,42 @@ export function useRebalancer() {
     onboarded,
     initialHoldingsSnapshot,
     initialInvestmentEGP,
+    delta,
     ready,
     persist,
   ]);
 
   const setQty = useCallback((sym, qty) => {
-    setHoldings((h) => ({ ...h, [sym]: { ...h[sym], qty } }));
+    setHoldings((h) => {
+      const oldQty = h[sym]?.qty ?? 0;
+      const deltaQty = qty - oldQty;
+
+      // Track manual quantity adjustments after onboarding so profit/loss stays accurate
+      if (onboardedRef.current && deltaQty !== 0) {
+        const price = pricesRef.current[sym] ?? 0;
+        const meta = ASSET_META[sym];
+        const valueChangeNative = deltaQty * price;
+        const valueChangeEGP =
+          meta?.currency === 'USD' ? valueChangeNative * (egpPerUsdRef.current || 1) : valueChangeNative;
+        setDelta((d) => (d ?? 0) + valueChangeEGP);
+      }
+
+      return { ...h, [sym]: { ...h[sym], qty } };
+    });
   }, []);
 
   const setCashValue = useCallback((sym, value) => {
-    setHoldings((h) => ({ ...h, [sym]: { ...h[sym], value } }));
+    setHoldings((h) => {
+      const oldValue = h[sym]?.value ?? 0;
+      const deltaValue = value - oldValue;
+
+      // Track manual cash balance adjustments after onboarding so profit/loss stays accurate
+      if (onboardedRef.current && deltaValue !== 0) {
+        setDelta((d) => (d ?? 0) + deltaValue);
+      }
+
+      return { ...h, [sym]: { ...h[sym], value } };
+    });
   }, []);
 
   const setPrice = useCallback((sym, price) => {
@@ -254,6 +298,7 @@ export function useRebalancer() {
     setDraft(null);
     setInitialHoldingsSnapshot(null);
     setInitialInvestmentEGP(0);
+    setDelta(0);
     setFxSpread(1);
   }, []);
 
@@ -267,6 +312,7 @@ export function useRebalancer() {
       history,
       initialHoldingsSnapshot,
       initialInvestmentEGP,
+      delta,
       onboarded,
       exportedAt: new Date().toISOString(),
       version: '1.0',
@@ -291,6 +337,7 @@ export function useRebalancer() {
     history,
     initialHoldingsSnapshot,
     initialInvestmentEGP,
+    delta,
     onboarded,
   ]);
 
@@ -314,6 +361,7 @@ export function useRebalancer() {
           setHistory(data.history || []);
           setInitialHoldingsSnapshot(data.initialHoldingsSnapshot || null);
           setInitialInvestmentEGP(data.initialInvestmentEGP || 0);
+          setDelta(data.delta ?? 0);
           setOnboarded(!!data.onboarded);
           resolve({ success: true, message: 'Data imported successfully' });
         } catch (err) {
@@ -337,6 +385,7 @@ export function useRebalancer() {
     history,
     initialHoldingsSnapshot,
     initialInvestmentEGP,
+    delta,
     priceStatus,
     fxStatus,
     lastFetched,
