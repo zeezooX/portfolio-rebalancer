@@ -378,7 +378,10 @@ export default function App() {
             <span>
               Thndr {fmtPct(totalUSD ? thndrUSD / totalUSD : 0)}{' '}
               <span className="text-slate-600">
-                / {fmtPct(EGP_POOL.reduce((a, s) => a + ASSET_META[s].weight, 0))}
+                /{' '}
+                {fmtPct(
+                  EGP_POOL.reduce((a, s) => a + ASSET_META[s].weight, 0) - ASSET_META.SAFE.weight
+                )}
               </span>
             </span>
             <span>
