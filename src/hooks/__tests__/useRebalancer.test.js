@@ -14,6 +14,61 @@ describe('useRebalancer', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.clearAllMocks();
+    global.fetch.mockImplementation(() =>
+      Promise.resolve({
+        json: () => Promise.resolve({}),
+      })
+    );
+  });
+
+  it('uses canonical IDs for BTC, ETH, and XAUT and the highest price for other duplicate symbols', async () => {
+    const coins = [
+      { id: 'bitcoin', symbol: 'btc' },
+      { id: 'mezo-wrapped-btc', symbol: 'btc' },
+      { id: 'ethereum', symbol: 'eth' },
+      { id: 'other-eth', symbol: 'eth' },
+      { id: 'tether-gold', symbol: 'xaut' },
+      { id: 'other-xaut', symbol: 'xaut' },
+      { id: 'hlal-low', symbol: 'hlal' },
+      { id: 'hlal-high', symbol: 'hlal' },
+    ];
+    const coinPrices = {
+      bitcoin: { usd: 50000 },
+      'mezo-wrapped-btc': { usd: 60000 },
+      ethereum: { usd: 2500 },
+      'other-eth': { usd: 3000 },
+      'tether-gold': { usd: 2000 },
+      'other-xaut': { usd: 3000 },
+      'hlal-low': { usd: 10 },
+      'hlal-high': { usd: 20 },
+    };
+    global.fetch.mockImplementation((url) => {
+      if (url.includes('/coins/list')) {
+        return Promise.resolve({ json: () => Promise.resolve(coins) });
+      }
+      if (url.includes('/simple/price')) {
+        return Promise.resolve({ json: () => Promise.resolve(coinPrices) });
+      }
+      return Promise.resolve({ json: () => Promise.resolve({ rates: { EGP: 50 } }) });
+    });
+
+    const { result } = renderHook(() => useRebalancer());
+
+    await vi.waitFor(() => {
+      expect(result.current.prices.BTC).toBe(50000);
+      expect(result.current.prices.ETH).toBe(2500);
+      expect(result.current.prices.XAUT).toBe(2000);
+      expect(result.current.prices.HLAL).toBe(20);
+      expect(result.current.liveAssets).toEqual(new Set(['BTC', 'ETH', 'XAUT', 'HLAL']));
+    });
+
+    const priceRequest = global.fetch.mock.calls.find(([url]) => url.includes('/simple/price'))[0];
+    expect(priceRequest).toContain('bitcoin');
+    expect(priceRequest).toContain('ethereum');
+    expect(priceRequest).toContain('tether-gold');
+    expect(priceRequest).not.toContain('mezo-wrapped-btc');
+    expect(priceRequest).not.toContain('other-eth');
+    expect(priceRequest).not.toContain('other-xaut');
   });
 
   it('initializes with empty holdings and default values', async () => {

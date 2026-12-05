@@ -4,6 +4,12 @@ import { ASSET_META, USD_POOL } from '../constants/assets';
 import { DEFAULT_FX_RATE, STORAGE_KEY } from '../constants/config';
 import { emptyHoldings, emptyPrices } from '../utils/allocations';
 
+const CANONICAL_COINGECKO_IDS = {
+  BTC: 'bitcoin',
+  ETH: 'ethereum',
+  XAUT: 'tether-gold',
+};
+
 export function useRebalancer() {
   const [ready, setReady] = useState(false);
   const [onboarded, setOnboarded] = useState(false);
@@ -53,46 +59,52 @@ export function useRebalancer() {
   const refreshLivePrices = useCallback(async () => {
     setPriceStatus('loading');
     const newLiveAssets = new Set();
-    const coinGeckoIds = {};
-    const coinGeckoNoOfPlatforms = {};
+    const coinGeckoCandidates = Object.fromEntries(
+      Object.entries(CANONICAL_COINGECKO_IDS).map(([sym, id]) => [sym, [id]])
+    );
     try {
       const res = await fetch(`https://api.coingecko.com/api/v3/coins/list?include_platform=true`);
       const data = await res.json();
       data.forEach((coin) => {
-        if (USD_POOL.includes(coin.symbol.toUpperCase())) {
-          if (
-            coinGeckoNoOfPlatforms[coin.symbol.toUpperCase()] === undefined ||
-            Object.keys(coin.platforms).length < coinGeckoNoOfPlatforms[coin.symbol.toUpperCase()]
-          ) {
-            coinGeckoIds[coin.symbol.toUpperCase()] = coin.id;
-            coinGeckoNoOfPlatforms[coin.symbol.toUpperCase()] = Object.keys(coin.platforms).length;
-          }
-        }
+        const sym = coin.symbol.toUpperCase();
+        if (!USD_POOL.includes(sym)) return;
+        if (CANONICAL_COINGECKO_IDS[sym] && CANONICAL_COINGECKO_IDS[sym] !== coin.id) return;
+        if (!coinGeckoCandidates[sym]) coinGeckoCandidates[sym] = [];
+        if (!coinGeckoCandidates[sym].includes(coin.id)) coinGeckoCandidates[sym].push(coin.id);
       });
     } catch (e) {
       console.error('Failed to fetch CoinGecko ID map:', e);
     }
 
     try {
-      const res = await fetch(
-        `https://api.coingecko.com/api/v3/simple/price?ids=${Object.values(coinGeckoIds).join(',')}&vs_currencies=usd`
-      );
-      const data = await res.json();
-      const newPrices = {};
-      Object.entries(coinGeckoIds).forEach(([sym, id]) => {
-        if (data[id]?.usd) {
-          newPrices[sym] = data[id].usd;
-        }
+      const coinGeckoIdToSymbol = new Map();
+      Object.entries(coinGeckoCandidates).forEach(([sym, ids]) => {
+        ids.forEach((id) => coinGeckoIdToSymbol.set(id, sym));
       });
+      const coinGeckoIds = [...coinGeckoIdToSymbol.keys()];
+      const newPrices = {};
+      for (let i = 0; i < coinGeckoIds.length; i += 100) {
+        const ids = coinGeckoIds.slice(i, i + 100);
+        const res = await fetch(
+          `https://api.coingecko.com/api/v3/simple/price?ids=${ids.join(',')}&vs_currencies=usd`
+        );
+        const data = await res.json();
+        ids.forEach((id) => {
+          const sym = coinGeckoIdToSymbol.get(id);
+          const price = data[id]?.usd;
+          if (price > 0 && (newPrices[sym] === undefined || price > newPrices[sym])) {
+            newPrices[sym] = price;
+          }
+        });
+      }
       setPrices((p) => ({
         ...p,
         ...newPrices,
       }));
       setPriceStatus('live');
       setLastFetched(new Date());
-      Object.keys(coinGeckoIds).forEach((sym) => {
-        if (data[coinGeckoIds[sym]]?.usd) newLiveAssets.add(sym);
-        else newLiveAssets.delete(sym);
+      Object.keys(newPrices).forEach((sym) => {
+        newLiveAssets.add(sym);
       });
     } catch (e) {
       setPriceStatus('error');
