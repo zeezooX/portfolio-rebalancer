@@ -6,6 +6,7 @@ import { useRebalancer } from '../useRebalancer';
 // Mock fetch to prevent network calls during tests
 global.fetch = vi.fn(() =>
   Promise.resolve({
+    ok: true,
     json: () => Promise.resolve({}),
   })
 );
@@ -16,40 +17,38 @@ describe('useRebalancer', () => {
     vi.clearAllMocks();
     global.fetch.mockImplementation(() =>
       Promise.resolve({
+        ok: true,
         json: () => Promise.resolve({}),
       })
     );
   });
 
   it('uses canonical IDs for BTC, ETH, and XAUT and the highest price for other duplicate symbols', async () => {
-    const coins = [
-      { id: 'bitcoin', symbol: 'btc' },
-      { id: 'mezo-wrapped-btc', symbol: 'btc' },
-      { id: 'ethereum', symbol: 'eth' },
-      { id: 'other-eth', symbol: 'eth' },
-      { id: 'tether-gold', symbol: 'xaut' },
-      { id: 'other-xaut', symbol: 'xaut' },
-      { id: 'hlal-low', symbol: 'hlal' },
-      { id: 'hlal-high', symbol: 'hlal' },
-    ];
     const coinPrices = {
       bitcoin: { usd: 50000 },
-      'mezo-wrapped-btc': { usd: 60000 },
       ethereum: { usd: 2500 },
-      'other-eth': { usd: 3000 },
       'tether-gold': { usd: 2000 },
-      'other-xaut': { usd: 3000 },
       'hlal-low': { usd: 10 },
       'hlal-high': { usd: 20 },
     };
     global.fetch.mockImplementation((url) => {
-      if (url.includes('/coins/list')) {
-        return Promise.resolve({ json: () => Promise.resolve(coins) });
+      if (url.includes('/search?query=HLAL')) {
+        return Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              coins: [
+                { id: 'hlal-low', symbol: 'hlal' },
+                { id: 'not-hlal', symbol: 'other' },
+                { id: 'hlal-high', symbol: 'HLAL' },
+              ],
+            }),
+        });
       }
       if (url.includes('/simple/price')) {
-        return Promise.resolve({ json: () => Promise.resolve(coinPrices) });
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(coinPrices) });
       }
-      return Promise.resolve({ json: () => Promise.resolve({ rates: { EGP: 50 } }) });
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ rates: { EGP: 50 } }) });
     });
 
     const { result } = renderHook(() => useRebalancer());
@@ -62,13 +61,51 @@ describe('useRebalancer', () => {
       expect(result.current.liveAssets).toEqual(new Set(['BTC', 'ETH', 'XAUT', 'HLAL']));
     });
 
-    const priceRequest = global.fetch.mock.calls.find(([url]) => url.includes('/simple/price'))[0];
+    const requestUrls = global.fetch.mock.calls.map(([url]) => url);
+    expect(requestUrls.some((url) => url.includes('/coins/list'))).toBe(false);
+    expect(requestUrls.some((url) => url.includes('/search?query=HLAL'))).toBe(true);
+    const priceRequest = requestUrls.find((url) => url.includes('/simple/price'));
     expect(priceRequest).toContain('bitcoin');
     expect(priceRequest).toContain('ethereum');
     expect(priceRequest).toContain('tether-gold');
-    expect(priceRequest).not.toContain('mezo-wrapped-btc');
-    expect(priceRequest).not.toContain('other-eth');
-    expect(priceRequest).not.toContain('other-xaut');
+    expect(priceRequest).toContain('hlal-low');
+    expect(priceRequest).toContain('hlal-high');
+    expect(priceRequest).not.toContain('not-hlal');
+  });
+
+  it('still fetches canonical prices if searching noncanonical assets is rate-limited', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    global.fetch.mockImplementation((url) => {
+      if (url.includes('/search?query=HLAL')) {
+        return Promise.resolve({ ok: false, status: 429, json: () => Promise.resolve({}) });
+      }
+      if (url.includes('/simple/price')) {
+        return Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              bitcoin: { usd: 50000 },
+              ethereum: { usd: 2500 },
+              'tether-gold': { usd: 2000 },
+            }),
+        });
+      }
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ rates: { EGP: 50 } }) });
+    });
+
+    const { result } = renderHook(() => useRebalancer());
+
+    await vi.waitFor(() => {
+      expect(result.current.prices.BTC).toBe(50000);
+      expect(result.current.prices.ETH).toBe(2500);
+      expect(result.current.prices.XAUT).toBe(2000);
+      expect(result.current.liveAssets).toEqual(new Set(['BTC', 'ETH', 'XAUT']));
+    });
+    expect(consoleError).toHaveBeenCalledWith(
+      'Failed to search CoinGecko candidates for HLAL:',
+      expect.any(Error)
+    );
+    consoleError.mockRestore();
   });
 
   it('initializes with empty holdings and default values', async () => {

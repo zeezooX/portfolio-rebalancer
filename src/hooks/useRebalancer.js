@@ -62,18 +62,25 @@ export function useRebalancer() {
     const coinGeckoCandidates = Object.fromEntries(
       Object.entries(CANONICAL_COINGECKO_IDS).map(([sym, id]) => [sym, [id]])
     );
-    try {
-      const res = await fetch(`https://api.coingecko.com/api/v3/coins/list?include_platform=true`);
-      const data = await res.json();
-      data.forEach((coin) => {
-        const sym = coin.symbol.toUpperCase();
-        if (!USD_POOL.includes(sym)) return;
-        if (CANONICAL_COINGECKO_IDS[sym] && CANONICAL_COINGECKO_IDS[sym] !== coin.id) return;
-        if (!coinGeckoCandidates[sym]) coinGeckoCandidates[sym] = [];
-        if (!coinGeckoCandidates[sym].includes(coin.id)) coinGeckoCandidates[sym].push(coin.id);
-      });
-    } catch (e) {
-      console.error('Failed to fetch CoinGecko ID map:', e);
+    for (const sym of USD_POOL.filter((symbol) => !CANONICAL_COINGECKO_IDS[symbol])) {
+      try {
+        const res = await fetch(
+          `https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(sym)}`
+        );
+        if (!res.ok) {
+          throw new Error(`CoinGecko search request failed with status ${res.status}`);
+        }
+        const data = await res.json();
+        coinGeckoCandidates[sym] = [
+          ...new Set(
+            (data.coins ?? [])
+              .filter((coin) => coin.symbol?.toUpperCase() === sym)
+              .map((coin) => coin.id)
+          ),
+        ];
+      } catch (e) {
+        console.error(`Failed to search CoinGecko candidates for ${sym}:`, e);
+      }
     }
 
     try {
@@ -88,6 +95,9 @@ export function useRebalancer() {
         const res = await fetch(
           `https://api.coingecko.com/api/v3/simple/price?ids=${ids.join(',')}&vs_currencies=usd`
         );
+        if (!res.ok) {
+          throw new Error(`CoinGecko price request failed with status ${res.status}`);
+        }
         const data = await res.json();
         ids.forEach((id) => {
           const sym = coinGeckoIdToSymbol.get(id);
